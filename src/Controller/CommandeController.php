@@ -260,7 +260,7 @@ class CommandeController extends AbstractController
             ->stream();
     }
 
-    /** Choix des étiquettes à imprimer : filtres facultatifs par produit, date et lieu de retrait */
+    /** Choix des étiquettes à imprimer : filtres facultatifs par produit, date et lieu de retrait, et tri */
     #[Route('/commandes/{carteId}/etiquettes', name: 'app_commande_etiquettes')]
     public function etiquettes(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, EtiquettesService $etiquettes): Response
     {
@@ -279,6 +279,8 @@ class CommandeController extends AbstractController
             'options' => $etiquettes->options($commandes),
             'nbEtiquettes' => count($etiquettes->filtrer($commandes, $criteres)),
             'aucun' => EtiquettesService::AUCUN,
+            'tris' => EtiquettesService::TRIS,
+            'triDefaut' => array_key_first(EtiquettesService::TRIS),
         ]);
     }
 
