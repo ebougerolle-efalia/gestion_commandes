@@ -153,11 +153,14 @@
     </table>
 
     <table class="totals-table">
-        <tr class="big"><td>Total</td><td class="r">{{ commande.total|number_format(2, ',', ' ') }} €</td></tr>
+        {% set nbAPeser = commande.nbAPeser %}
+        <tr class="big"><td>{{ nbAPeser ? 'Total provisoire' : 'Total' }}</td><td class="r">{{ commande.total|number_format(2, ',', ' ') }} €</td></tr>
         {% if commande.acompte > 0 %}
         <tr><td>Acompte</td><td class="r">- {{ commande.acompte|number_format(2, ',', ' ') }} €</td></tr>
         {% endif %}
-        {% if commande.reste > 0 %}
+        {% if nbAPeser %}
+        <tr class="reste"><td>Reste à payer</td><td class="r">{% if commande.reste > 0 %}{{ commande.reste|number_format(2, ',', ' ') }} € + {% endif %}{{ nbAPeser }} produit{{ nbAPeser > 1 ? 's' }} à peser</td></tr>
+        {% elseif commande.reste > 0 %}
         <tr class="reste"><td>Reste à payer</td><td class="r">{{ commande.reste|number_format(2, ',', ' ') }} €</td></tr>
         {% else %}
         <tr class="solde"><td>Soldé</td><td class="r">✓</td></tr>

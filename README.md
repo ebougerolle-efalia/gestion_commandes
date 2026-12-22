@@ -193,7 +193,7 @@ cd /var/www/gestion_commandes
 ```
 
 Le script `deploy.sh` fait automatiquement :
-1. Sauvegarde la base SQLite (garde les 10 dernières dans `var/backups/`)
+1. Sauvegarde la base SQLite (garde les 10 dernières dans `var/backups/` ; les sauvegardes manuelles `bougerolle-avant-*.db` ne sont pas supprimées) et programme la sauvegarde quotidienne (`backup.sh`, 2h30, 30 jours conservés dans `var/backups/quotidien/`, journal dans `var/log/backup.log`)
 2. `git pull` depuis `origin/master`
 3. `composer install` (optimisé, sans dev)
 4. Migrations du schéma si nécessaire

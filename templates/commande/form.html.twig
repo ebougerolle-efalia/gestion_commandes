@@ -87,6 +87,8 @@ let lignes = [], selectedProduit = null;
 lignes = [
     {% for l in commande.lignes %}
     {
+        id: {{ l.id }},
+        quantiteInitiale: {{ l.quantite }},
         produitCode: {{ l.produitCode|json_encode|raw }},
         produitNom: {{ l.produitNom|json_encode|raw }},
         prixUnitaire: {{ l.prixUnitaire }},
@@ -211,6 +213,22 @@ si.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
         e.preventDefault();
         if (selectedProduit) document.getElementById('btnAjouterProduit').click();
+    }
+});
+
+// Entrée dans le champ quantité : ajoute le produit choisi (au lieu d'enregistrer la commande)
+document.getElementById('searchQte').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        const btn = document.getElementById('btnAjouterProduit');
+        if (!btn.disabled) btn.click();
+    }
+});
+
+// Entrée dans n'importe quel autre champ n'enregistre pas la commande : il faut cliquer sur Enregistrer
+document.getElementById('commandeForm').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['submit', 'button'].includes(e.target.type)) {
+        e.preventDefault();
     }
 });
 
