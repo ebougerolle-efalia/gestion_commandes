@@ -8,6 +8,7 @@ use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LieuRetraitRepository;
+use App\Repository\ProduitRepository;
 use App\Service\CarteCourante;
 use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -61,6 +62,7 @@ class CommandeController extends AbstractController
         CarteRepository $carteRepo,
         CommandeRepository $cmdRepo,
         LieuRetraitRepository $lieuRepo,
+        ProduitRepository $produitRepo,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -79,6 +81,8 @@ class CommandeController extends AbstractController
             'commande' => null,
             'prochainNumero' => $cmdRepo->getProchainNumero($carte),
             'lieuxRetrait' => $lieuRepo->findActifs(),
+            'catalogue' => $produitRepo->catalogue($carte),
+            'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
         ]);
     }
 
@@ -90,6 +94,7 @@ class CommandeController extends AbstractController
         CarteRepository $carteRepo,
         CommandeRepository $cmdRepo,
         LieuRetraitRepository $lieuRepo,
+        ProduitRepository $produitRepo,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -109,6 +114,8 @@ class CommandeController extends AbstractController
             'commande' => $commande,
             'prochainNumero' => $commande->getNumero(),
             'lieuxRetrait' => $this->lieuxProposes($lieuRepo, $commande),
+            'catalogue' => $produitRepo->catalogue($carte),
+            'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
         ]);
     }
 
