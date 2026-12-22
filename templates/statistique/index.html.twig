@@ -2,12 +2,37 @@
 {% block title %}Statistiques — {{ carte.nom }}{% endblock %}
 {% block page_title %}Statistiques{% endblock %}
 {% block page_actions %}
-    <a href="{{ path('app_statistique_pdf', {carteId: carte.id}) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Statistiques de la carte en PDF">
+    <a href="{{ path('app_statistique_pdf', {carteId: carte.id}|merge(filtres|filter(v => v != ''))) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Statistiques en PDF (avec les filtres choisis)">
         <i class="fas fa-file-pdf text-[11px]"></i> Imprimer
     </a>
 {% endblock %}
 
+{% set selectClass = 'rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 bg-white' %}
+
 {% block body %}
+{# Filtres #}
+<form method="get" id="filtresStats" class="rounded-2xl border border-gray-200 bg-white px-5 py-4 mb-6 flex flex-wrap items-center gap-4">
+    <span class="text-sm font-medium text-gray-600"><i class="fas fa-filter mr-1.5 text-gray-400 text-xs"></i>Filtrer</span>
+    <label class="flex items-center gap-2 text-sm text-gray-500">Date de retrait
+        <select name="date" class="{{ selectClass }}">
+            <option value="">Toutes</option>
+            {% for date, nb in options.dates %}<option value="{{ date }}" {{ filtres.date == date ? 'selected' }}>{{ date|date('d/m/Y') }} ({{ nb }} cmd.)</option>{% endfor %}
+            {% if options.sansDate > 0 %}<option value="{{ aucun }}" {{ filtres.date == aucun ? 'selected' }}>Sans date ({{ options.sansDate }} cmd.)</option>{% endif %}
+        </select>
+    </label>
+    <label class="flex items-center gap-2 text-sm text-gray-500">Lieu de retrait
+        <select name="lieu" class="{{ selectClass }}">
+            <option value="">Tous</option>
+            {% for id, l in options.lieux %}<option value="{{ id }}" {{ filtres.lieu == id ~ '' ? 'selected' }}>{{ l.nom }} ({{ l.nb }} cmd.)</option>{% endfor %}
+            {% if options.sansLieu > 0 %}<option value="{{ aucun }}" {{ filtres.lieu == aucun ? 'selected' }}>Sans lieu ({{ options.sansLieu }} cmd.)</option>{% endif %}
+        </select>
+    </label>
+    {% if filtres.date or filtres.lieu %}
+    <a href="{{ path('app_statistique_index', {carteId: carte.id}) }}" class="text-sm text-blue-500 hover:text-blue-700">Réinitialiser</a>
+    {% endif %}
+    <noscript><button type="submit" class="text-sm text-blue-500">Appliquer</button></noscript>
+</form>
+
 {# KPI info-boxes #}
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
     <div class="rounded-2xl border border-gray-200 bg-white p-5"><div class="flex items-center gap-3 mb-3"><div class="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center"><i class="fas fa-shopping-cart text-blue-500 text-sm"></i></div><span class="text-xs text-gray-400 uppercase tracking-wide">Commandes</span></div><p class="text-2xl font-bold text-[#1c2434]">{{ stats.totalCommandes }}</p></div>
@@ -20,13 +45,47 @@
 <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
     {# Décompte produits #}
     <div class="lg:col-span-3 rounded-2xl border border-gray-200 bg-white">
-        <div class="px-5 py-4 border-b border-gray-100"><h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-list-ol mr-2 text-gray-400 text-sm"></i>Décompte par produit</h3></div>
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+            <h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-list-ol mr-2 text-gray-400 text-sm"></i>Décompte par produit</h3>
+            <span class="text-[11px] text-gray-400">Détail : nombre de commandes × quantité · cliquez un produit pour voir les commandes</span>
+        </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead><tr class="border-b border-gray-100"><th class="py-3 px-5 text-left text-xs font-medium uppercase tracking-wider text-gray-400">Produit</th><th class="py-3 px-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400">Quantité</th><th class="py-3 px-5 text-left text-xs font-medium uppercase tracking-wider text-gray-400">Unité</th></tr></thead>
+            <table class="w-full text-sm" id="tableDecompte">
+                <thead><tr class="border-b border-gray-100">
+                    <th class="py-3 pl-5 pr-1 w-6"></th>
+                    <th class="py-3 px-2 text-left text-xs font-medium uppercase tracking-wider text-gray-400">Produit</th>
+                    <th class="py-3 px-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400">Quantité</th>
+                    <th class="py-3 px-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">Unité</th>
+                    <th class="py-3 px-5 text-left text-xs font-medium uppercase tracking-wider text-gray-400">Détail</th>
+                </tr></thead>
                 <tbody class="divide-y divide-gray-50">
                     {% for item in stats.decompte %}
-                    <tr class="hover:bg-gray-50/50"><td class="py-2.5 px-5 text-gray-700">{{ item.produit_nom }}</td><td class="py-2.5 px-3 text-right font-semibold text-[#1c2434]">{{ item.quantite }}</td><td class="py-2.5 px-5 text-gray-400">{{ item.unite }}</td></tr>
+                    <tr class="decompte-row hover:bg-gray-50/50 cursor-pointer" data-detail="decompte-{{ loop.index }}">
+                        <td class="py-2.5 pl-5 pr-1"><i class="fas fa-chevron-right chevron text-gray-300 text-[10px] transition-transform"></i></td>
+                        <td class="py-2.5 px-2 text-gray-700">{{ item.produit_nom }}</td>
+                        <td class="py-2.5 px-3 text-right font-semibold text-[#1c2434]">{{ item.quantite }}</td>
+                        <td class="py-2.5 px-3 text-gray-400">{{ item.unite }}</td>
+                        <td class="py-2.5 px-5 text-gray-600 text-[13px]">{% for d in item.detail %}<span class="whitespace-nowrap">{{ d[0] }}×{{ d[1] }}</span>{{ not loop.last ? ' · ' }}{% endfor %}</td>
+                    </tr>
+                    <tr class="decompte-detail" id="decompte-{{ loop.index }}" style="display:none">
+                        <td colspan="5" class="p-0">
+                            <div class="bg-[#f8fafc] border-l-[3px] border-blue-400 mx-4 mb-3 rounded-lg px-4 py-2">
+                                <table class="w-full text-[13px]">
+                                    <thead><tr class="text-[10px] uppercase tracking-wider text-gray-400"><th class="py-1.5 text-left font-medium">Commande</th><th class="py-1.5 text-left font-medium">Client</th><th class="py-1.5 text-right font-medium">Quantité</th><th class="py-1.5 pl-4 text-left font-medium">Retrait</th></tr></thead>
+                                    <tbody class="divide-y divide-gray-100">
+                                    {% for c in item.commandes %}
+                                    <tr>
+                                        <td class="py-1.5"><a href="{{ path('app_commande_edit', {carteId: carte.id, id: c.commande_id}) }}" class="text-blue-500 hover:text-blue-700">{{ c.numero }}</a></td>
+                                        <td class="py-1.5 text-gray-700">{{ c.nom_client }}</td>
+                                        <td class="py-1.5 text-right font-semibold text-[#1c2434]">{{ c.quantite + 0 }} <span class="font-normal text-gray-400">{{ item.unite }}</span></td>
+                                        <td class="py-1.5 pl-4 text-gray-500">{{ c.date_retrait ? c.date_retrait|date('d/m/Y') : '—' }}{% if c.lieu %} · {{ c.lieu }}{% endif %}</td>
+                                    </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -41,7 +100,9 @@
             <table class="w-full text-sm">
                 <tbody class="divide-y divide-gray-50">
                     {% for row in statsParDate %}
-                    <tr class="hover:bg-gray-50/50"><td class="py-2.5 px-5 text-gray-700">{{ row.date_retrait ? row.date_retrait|date('d/m/Y') : 'Non défini' }}</td><td class="py-2.5 px-3 text-center text-gray-500">{{ row.nb_commandes }} cmd.</td><td class="py-2.5 px-5 text-right font-semibold text-[#1c2434]">{{ row.total|number_format(2, ',', ' ') }} €</td></tr>
+                    <tr class="hover:bg-gray-50/50"><td class="py-2.5 px-5 text-gray-700">{{ row.date_retrait|date('d/m/Y') }}</td><td class="py-2.5 px-3 text-center text-gray-500">{{ row.nb_commandes }} cmd.</td><td class="py-2.5 px-5 text-right font-semibold text-[#1c2434]">{{ row.total|number_format(2, ',', ' ') }} €</td></tr>
+                    {% else %}
+                    <tr><td class="py-2.5 px-5 text-gray-400">Aucune date de retrait.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -51,12 +112,26 @@
         <div class="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
             <h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-calculator mr-2 text-gray-400 text-sm"></i>Indicateurs</h3>
             <div class="flex justify-between items-center"><span class="text-sm text-gray-500">Panier moyen</span><span class="text-sm font-semibold text-[#1c2434]">{{ (stats.chiffreAffaires / stats.totalCommandes)|number_format(2, ',', ' ') }} €</span></div>
-            <div class="flex justify-between items-center"><span class="text-sm text-gray-500">Taux d'acompte</span><span class="text-sm font-semibold text-[#1c2434]">{{ ((stats.totalAcomptes / stats.chiffreAffaires) * 100)|number_format(0) }}%</span></div>
+            <div class="flex justify-between items-center"><span class="text-sm text-gray-500">Taux d'acompte</span><span class="text-sm font-semibold text-[#1c2434]">{{ stats.chiffreAffaires > 0 ? ((stats.totalAcomptes / stats.chiffreAffaires) * 100)|number_format(0) ~ '%' : '—' }}</span></div>
             <div class="flex justify-between items-center"><span class="text-sm text-gray-500">Produits distincts</span><span class="text-sm font-semibold text-[#1c2434]">{{ stats.decompte|length }}</span></div>
         </div>
     </div>
 </div>
 {% else %}
-<div class="text-center py-20"><i class="fas fa-chart-pie text-5xl text-gray-200 mb-4 block"></i><p class="text-gray-400">Aucune commande pour cette carte.</p></div>
+<div class="text-center py-20"><i class="fas fa-chart-pie text-5xl text-gray-200 mb-4 block"></i><p class="text-gray-400">{{ filtres.date or filtres.lieu ? 'Aucune commande pour ces critères.' : 'Aucune commande pour cette carte.' }}</p></div>
 {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+// Filtres : appliqués dès qu'on change une liste
+document.querySelectorAll('#filtresStats select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+// Clic sur un produit : déplier / replier la liste des commandes
+document.querySelectorAll('.decompte-row').forEach(row => row.addEventListener('click', () => {
+    const detail = document.getElementById(row.dataset.detail);
+    const ouvert = detail.style.display !== 'none';
+    detail.style.display = ouvert ? 'none' : '';
+    row.querySelector('.chevron').style.transform = ouvert ? '' : 'rotate(90deg)';
+}));
+</script>
 {% endblock %}
