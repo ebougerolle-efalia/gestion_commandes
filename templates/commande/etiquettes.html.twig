@@ -97,8 +97,8 @@
 </head>
 <body>
     {% set allEtiquettes = [] %}
-    {% for cmd in commandes %}
-        {% for ligne in cmd.lignes %}
+    {% for ligne in lignes %}
+        {% set cmd = ligne.commande %}
             {% set allEtiquettes = allEtiquettes|merge([{
                 numero: cmd.numero,
                 nomClient: cmd.nomClient,
@@ -112,7 +112,6 @@
                 creneauRetrait: cmd.creneauRetrait,
                 lieuRetrait: cmd.lieuRetrait ? cmd.lieuRetrait.nom : null
             }]) %}
-        {% endfor %}
     {% endfor %}
 
     {% for page in allEtiquettes|batch(16) %}
