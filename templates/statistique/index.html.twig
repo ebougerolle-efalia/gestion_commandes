@@ -5,6 +5,9 @@
     <a href="{{ path('app_statistique_pdf', {carteId: carte.id}|merge(filtres|filter(v => v != ''))) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Statistiques en PDF (avec les filtres choisis)">
         <i class="fas fa-file-pdf text-[11px]"></i> Imprimer
     </a>
+    <a href="{{ path('app_statistique_pdf', {carteId: carte.id}|merge(filtres|filter(v => v != '')|merge({labo: 1}))) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Décompte pour le labo, sans montants (avec les filtres choisis)">
+        <i class="fas fa-utensils text-[11px]"></i> Imprimer labo
+    </a>
 {% endblock %}
 
 {% set selectClass = 'rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 bg-white' %}

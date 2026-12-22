@@ -227,7 +227,7 @@ class CommandeController extends AbstractController
             ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
             ->printBackground(true)
             ->preferCssPageSize(false)
-            ->fileName('commande-' . $commande->getNumero() . '.pdf')
+            ->fileName('commande-' . $commande->getNumero())
             ->generate()
             ->stream();
     }
@@ -255,7 +255,7 @@ class CommandeController extends AbstractController
             ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
             ->printBackground(true)
             ->preferCssPageSize(false)
-            ->fileName('commandes-' . $carte->getNom() . '.pdf')
+            ->fileName('commandes-' . $carte->getNom())
             ->generate()
             ->stream();
     }
@@ -307,7 +307,7 @@ class CommandeController extends AbstractController
             ->margins(0, 0, 0, 0)       // Pas de marge — la grille couvre toute la page
             ->printBackground(true)
             ->preferCssPageSize(true)    // Respecter le @page CSS
-            ->fileName('etiquettes-' . $carte->getNom() . '.pdf')
+            ->fileName('etiquettes-' . $carte->getNom())
             ->generate()
             ->stream();
     }
