@@ -1,6 +1,11 @@
 {% extends 'base.html.twig' %}
 {% block title %}Statistiques — {{ carte.nom }}{% endblock %}
 {% block page_title %}Statistiques{% endblock %}
+{% block page_actions %}
+    <a href="{{ path('app_statistique_pdf', {carteId: carte.id}) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Statistiques de la carte en PDF">
+        <i class="fas fa-file-pdf text-[11px]"></i> Imprimer
+    </a>
+{% endblock %}
 
 {% block body %}
 {# KPI info-boxes #}

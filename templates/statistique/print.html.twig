@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Statistiques — {{ carte.nom }}</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 10pt;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+
+        .header-table { width: 100%; margin-bottom: 15px; }
+        .header-table td { vertical-align: top; padding: 0; }
+        .company-name { font-size: 18pt; font-weight: bold; color: #1a1a1a; }
+        .company-sub { font-size: 9pt; color: #666; }
+        .carte-label { font-size: 9pt; color: #666; text-align: right; }
+        .carte-nom { font-size: 16pt; font-weight: bold; text-align: right; }
+
+        h1 { font-size: 20pt; font-weight: bold; color: #1a1a1a; text-align: center; letter-spacing: 2px; margin-bottom: 15px; }
+        h2 { font-size: 11pt; font-weight: bold; color: #1a1a1a; text-transform: uppercase; letter-spacing: 1px; margin: 20px 0 8px; }
+
+        hr { border: none; border-top: 2px solid #333; margin-bottom: 15px; }
+
+        .kpi-table { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 10px; }
+        .kpi-table td { border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; width: 25%; }
+        .kpi-label { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.5px; color: #666; }
+        .kpi-value { font-size: 14pt; font-weight: bold; color: #1a1a1a; margin-top: 3px; }
+
+        .data-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        .data-table thead { display: table-header-group; } /* en-tête répété à chaque page */
+        .data-table tr { page-break-inside: avoid; break-inside: avoid; }
+        .data-table th {
+            font-size: 8pt;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #666;
+            padding: 6px 8px;
+            border-bottom: 2px solid #333;
+            text-align: left;
+        }
+        .data-table td { padding: 5px 8px; border-bottom: 1px solid #ddd; font-size: 9.5pt; }
+        .data-table .r { text-align: right; }
+        .data-table .c { text-align: center; }
+        .data-table td.qte { font-weight: bold; }
+
+        .bloc { page-break-inside: avoid; break-inside: avoid; }
+
+        .indic-table { width: 50%; border-collapse: collapse; }
+        .indic-table td { padding: 4px 8px; font-size: 10pt; border-bottom: 1px solid #eee; }
+        .indic-table td.r { text-align: right; font-weight: bold; }
+
+        .empty { text-align: center; color: #999; padding: 40px 0; }
+
+        .footer { margin-top: 30px; font-size: 8pt; color: #999; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <h1>STATISTIQUES</h1>
+
+    <table class="header-table">
+        <tr>
+            <td>
+                <div class="company-name">Pierrick Bougerolle</div>
+                <div class="company-sub">Charcutier - Traiteur</div>
+            </td>
+            <td>
+                <div class="carte-label">Carte</div>
+                <div class="carte-nom">{{ carte.nom }}</div>
+            </td>
+        </tr>
+    </table>
+
+    <hr>
+
+    <table class="kpi-table">
+        <tr>
+            <td><div class="kpi-label">Commandes</div><div class="kpi-value">{{ stats.totalCommandes }}</div></td>
+            <td><div class="kpi-label">Chiffre d'affaires</div><div class="kpi-value">{{ stats.chiffreAffaires|number_format(2, ',', ' ') }} €</div></td>
+            <td><div class="kpi-label">Acomptes</div><div class="kpi-value">{{ stats.totalAcomptes|number_format(2, ',', ' ') }} €</div></td>
+            <td><div class="kpi-label">Reste à encaisser</div><div class="kpi-value">{{ stats.resteAEncaisser|number_format(2, ',', ' ') }} €</div></td>
+        </tr>
+    </table>
+
+    {% if stats.totalCommandes > 0 %}
+
+    <div class="bloc">
+        <h2>Indicateurs</h2>
+        <table class="indic-table">
+            <tr><td>Panier moyen</td><td class="r">{{ (stats.chiffreAffaires / stats.totalCommandes)|number_format(2, ',', ' ') }} €</td></tr>
+            <tr><td>Taux d'acompte</td><td class="r">{{ stats.chiffreAffaires > 0 ? ((stats.totalAcomptes / stats.chiffreAffaires) * 100)|number_format(0) ~ ' %' : '—' }}</td></tr>
+            <tr><td>Produits distincts</td><td class="r">{{ stats.decompte|length }}</td></tr>
+        </table>
+    </div>
+
+    {% if statsParDate|length > 0 %}
+    <div class="bloc">
+        <h2>Par date de retrait</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date de retrait</th>
+                    <th class="c" style="width:110px;">Commandes</th>
+                    <th class="r" style="width:120px;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in statsParDate %}
+                <tr>
+                    <td>{{ row.date_retrait|date('d/m/Y') }}</td>
+                    <td class="c">{{ row.nb_commandes }}</td>
+                    <td class="r">{{ row.total|number_format(2, ',', ' ') }} €</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <h2>Décompte par produit</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Produit</th>
+                <th class="r" style="width:90px;">Quantité</th>
+                <th style="width:90px;">Unité</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in stats.decompte %}
+            <tr>
+                <td>{{ item.produit_nom }}</td>
+                <td class="r qte">{{ item.quantite }}</td>
+                <td>{{ item.unite }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% else %}
+    <p class="empty">Aucune commande pour cette carte.</p>
+    {% endif %}
+
+    <div class="footer">
+        Généré le {{ 'now'|date('d/m/Y à H:i') }} — Pierrick Bougerolle, Charcutier-Traiteur
+    </div>
+
+</body>
+</html>
