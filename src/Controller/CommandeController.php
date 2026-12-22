@@ -8,6 +8,7 @@ use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LieuRetraitRepository;
+use App\Service\CarteCourante;
 use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
@@ -21,13 +22,15 @@ class CommandeController extends AbstractController
 {
     /** Page d'accueil — redirige vers la première carte ou la gestion des cartes */
     #[Route('/', name: 'app_home')]
-    public function home(CarteRepository $carteRepo): Response
+    public function home(CarteCourante $carteCourante): Response
     {
-        $cartes = $carteRepo->findAllOrdered();
-        if (count($cartes) === 0) {
+        // Dernière carte consultée, sinon celle de la dernière commande (et non la dernière créée,
+        // qui peut être une carte encore vide)
+        $carte = $carteCourante->get();
+        if (!$carte) {
             return $this->redirectToRoute('app_carte_index');
         }
-        return $this->redirectToRoute('app_commande_index', ['carteId' => $cartes[0]->getId()]);
+        return $this->redirectToRoute('app_commande_index', ['carteId' => $carte->getId()]);
     }
 
     /** Liste des commandes d'une carte */

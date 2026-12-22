@@ -1,12 +1,12 @@
 {% extends 'base.html.twig' %}
 {% block title %}{{ commande ? 'Modifier' : 'Nouvelle' }} commande{% endblock %}
 {% block page_title %}{{ commande ? 'Modifier ' ~ commande.numero : 'Nouvelle commande' }}{% endblock %}
-{% block page_actions %}<span class="bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-sm font-semibold">{{ prochainNumero }}</span>{% endblock %}
+{% block page_actions %}{% if not commande %}<span class="text-sm text-gray-500">N° attribué : <strong class="text-[#1c2434]">{{ prochainNumero }}</strong></span>{% endif %}{% endblock %}
 
 {% block body %}
-<form method="post" id="commandeForm" class="h-full flex flex-col xl:flex-row gap-6 overflow-hidden">
-    {# Colonne gauche - scrollable #}
-    <div class="xl:flex-[2] overflow-y-auto space-y-6 pr-1">
+<form method="post" id="commandeForm" class="flex flex-col xl:flex-row xl:items-start gap-6">
+    {# Colonne gauche #}
+    <div class="xl:flex-[2] min-w-0 space-y-6">
         {# Client card #}
         <div class="rounded-2xl border border-gray-200 bg-white">
             <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Client</h3></div>
@@ -27,52 +27,47 @@
         <div class="rounded-2xl border border-gray-200 bg-white">
             <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Ajouter un produit</h3></div>
             <div class="p-6">
-                <div class="flex gap-3 items-end">
-                    <div class="flex-1 relative">
+                <div class="flex flex-wrap sm:flex-nowrap gap-3 items-end">
+                    <div class="basis-full sm:basis-auto sm:flex-1 relative">
                         <input type="text" id="searchProduit" placeholder="Tapez le nom…" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400">
                         <div id="autocompleteResults" class="absolute z-50 left-0 right-0 mt-1 bg-white rounded-xl border border-gray-200 shadow-lg max-h-64 overflow-y-auto" style="display:none"></div>
                     </div>
-                    <input type="number" id="searchQte" value="1" min="0.5" step="0.5" class="w-20 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-center outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                    <button type="button" id="btnAjouterProduit" disabled class="rounded-lg bg-green-500 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-medium text-white transition-colors"><i class="fas fa-plus mr-1 text-[11px]"></i> Ajouter</button>
+                    <input type="number" id="searchQte" value="1" min="0.5" step="0.5" aria-label="Quantité" class="w-24 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-center outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                    <button type="button" id="btnAjouterProduit" disabled class="flex-1 sm:flex-none rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-medium text-white transition-colors"><i class="fas fa-plus mr-1 text-[11px]"></i> Ajouter</button>
                 </div>
             </div>
         </div>
 
-        {# Cart #}
-        {# Cart #}
-        <div class="rounded-2xl border border-gray-200 bg-white overflow-hidden flex flex-col max-h-[60vh] min-h-[200px]">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+        {# Panier #}
+        <div class="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-gray-800"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Panier</h3></div>
-                <span id="totalLabel" class="text-base font-bold text-[#1c2434]">0,00 €</span>
+                <span id="totalLabel" class="text-base font-bold text-[#1c2434] tabular-nums">0,00 €</span>
             </div>
-            {# En-tête colonnes (fixe) #}
-            <div class="border-b border-gray-100 flex-shrink-0">
-                <table class="w-full text-sm"><tr class="text-[11px] uppercase tracking-wider text-gray-400"><th class="py-2.5 px-5 text-left font-medium">Produit</th><th class="py-2.5 px-3 text-center font-medium w-24">Qté / Poids</th><th class="py-2.5 px-3 text-right font-medium w-24">P.U.</th><th class="py-2.5 px-3 text-right font-medium w-28">Montant</th><th class="py-2.5 px-3 w-10"></th></tr></table>
-            </div>
-            {# Corps scrollable #}
-            <div class="flex-1 overflow-y-auto">
-                <table class="w-full text-sm">
-                    <tbody id="lignesBody" class="divide-y divide-gray-50"></tbody>
-                </table>
-            </div>
-            {# Pied (fixe) #}
-            <div class="flex-shrink-0">
-                <table class="w-full text-sm"><tr class="bg-[#1c2434]"><td colspan="3" class="py-3 px-5 text-right text-white font-semibold text-sm">TOTAL</td><td class="py-3 px-3 text-right text-white font-bold text-sm w-28" id="totalFooter">0,00 €</td><td class="w-10"></td></tr></table>
-            </div>
+            <table class="w-full text-sm">
+                <thead><tr class="text-xs uppercase tracking-wider text-gray-500 border-b border-gray-100"><th class="py-2.5 px-3 sm:px-5 text-left font-medium">Produit</th><th class="py-2.5 px-2 text-center font-medium w-24">Qté</th><th class="py-2.5 px-3 text-right font-medium w-24 hidden sm:table-cell">P.U.</th><th class="py-2.5 px-3 text-right font-medium w-24">Montant</th><th class="py-2.5 px-2 w-10"><span class="sr-only">Retirer</span></th></tr></thead>
+                <tbody id="lignesBody" class="divide-y divide-gray-50"></tbody>
+            </table>
         </div>
         <input type="hidden" name="lignes_json" id="lignesJson" value="[]">
 
-        <div class="flex justify-between items-center">
-            <a href="{{ path('app_commande_index', {carteId: carte.id}) }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors"><i class="fas fa-arrow-left text-[11px]"></i> Retour</a>
-            <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 px-6 py-3 text-sm font-medium text-white transition-colors"><i class="fas fa-check text-[11px]"></i> {{ commande ? 'Enregistrer' : 'Créer la commande' }}</button>
+        {# Barre d'enregistrement : toujours visible en bas de l'écran #}
+        <div class="sticky bottom-0 z-30 -mx-4 lg:-mx-7 xl:mx-0 px-4 lg:px-7 xl:px-5 py-3 bg-white/95 backdrop-blur border-t xl:border xl:rounded-2xl border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,.04)] flex items-center gap-3">
+            <a href="{{ path('app_commande_index', {carteId: carte.id}) }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-600 hover:bg-gray-50 transition-colors" title="Retour à la liste"><i class="fas fa-arrow-left text-[11px]"></i><span class="hidden sm:inline">Retour</span></a>
+            <div class="flex-1 text-right leading-tight min-w-0">
+                <div id="barInfo" class="text-xs text-gray-500 truncate">Panier vide</div>
+                <div id="barTotal" class="text-lg font-bold text-[#1c2434] tabular-nums">0,00 €</div>
+            </div>
+            <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-6 py-3 text-sm font-semibold text-white transition-colors"><i class="fas fa-check text-[11px]"></i> {{ commande ? 'Enregistrer' : 'Créer la commande' }}</button>
         </div>
     </div>
 
-    {# Colonne droite - recap fixe #}
-    <div class="xl:flex-1 overflow-y-auto">
+    {# Colonne droite - récapitulatif (collant sur grand écran) #}
+    {# (sur tablette et téléphone, le panier et la barre du bas suffisent : pas de récapitulatif en double) #}
+    <div class="hidden xl:block xl:flex-1 min-w-0 xl:sticky xl:top-0">
         <div class="rounded-2xl border border-gray-200 bg-white flex flex-col">
             <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2 flex-shrink-0"><div class="w-2 h-2 rounded-full bg-purple-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Récapitulatif</h3></div>
-            <div class="p-6 overflow-y-auto flex-1" id="recapPanel"><p class="text-sm text-gray-400 text-center py-4">Ajoutez des produits</p></div>
+            <div class="p-6" id="recapPanel"><p class="text-sm text-gray-400 text-center py-4">Ajoutez des produits</p></div>
         </div>
     </div>
 </form>
@@ -82,6 +77,16 @@
 <script>
 const CARTE_ID = {{ carte.id }};
 let lignes = [], selectedProduit = null;
+
+// Montants au format français (7,90 €) partout
+const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const eur = v => EUR.format(Number(v) || 0);
+const nb = v => (Number(v) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+// Échappe le texte inséré dans le HTML (noms de produits, unités…)
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Quantité inhabituelle (ex. des grammes saisis à la place des parts) : demander confirmation
+const SEUIL_QTE = 20;
+const qteConfirmee = (q, nom, unite) => q <= SEUIL_QTE || confirm(`${nb(q)} ${unite} de « ${nom} » : c'est bien la bonne quantité ?`);
 
 {% if commande %}
 lignes = [
@@ -124,9 +129,9 @@ si.addEventListener('input', function() {
             produits.forEach(pr => {
                 const d = document.createElement('div');
                 d.className = 'px-4 py-2.5 hover:bg-blue-50 cursor-pointer flex justify-between items-center text-sm transition-colors';
-                const label = pr.aPeser ? `${Number(pr.prix).toFixed(2)} €/kg` : `${Number(pr.prix).toFixed(2)} €/${pr.unite}`;
+                const label = pr.aPeser ? `${eur(pr.prix)}/kg` : `${eur(pr.prix)}/${esc(pr.unite)}`;
                 const badge = pr.aPeser ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600';
-                d.innerHTML = `<div><span class="font-medium text-gray-700">${pr.nom}</span>${pr.categorie ? '<span class="ml-2 text-xs text-gray-400">' + pr.categorie + '</span>' : ''}${pr.aPeser ? ' <span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>' : ''}</div><span class="text-xs font-semibold ${badge} px-2 py-0.5 rounded-full">${label}</span>`;
+                d.innerHTML = `<div class="min-w-0"><span class="font-medium text-gray-700">${esc(pr.nom)}</span>${pr.categorie ? '<span class="ml-2 text-xs text-gray-500">' + esc(pr.categorie) + '</span>' : ''}${pr.aPeser ? ' <span class="text-[11px] bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>' : ''}</div><span class="flex-shrink-0 whitespace-nowrap ml-3 text-xs font-semibold ${badge} px-2 py-0.5 rounded-full">${label}</span>`;
                 d.onclick = () => {
                     selectedProduit = pr;
                     si.value = pr.nom;
@@ -163,6 +168,7 @@ document.addEventListener('click', e => {
 document.getElementById('btnAjouterProduit').addEventListener('click', () => {
     if (!selectedProduit) return;
     const qte = parseFloat(document.getElementById('searchQte').value) || 0;
+    if (!qteConfirmee(qte, selectedProduit.nom, selectedProduit.aPeser ? 'parts' : (selectedProduit.unite || 'pièce'))) return;
 
     if (selectedProduit.aPeser) {
         // Produit à peser : on enregistre le nombre de parts. Le poids (quantite) sera saisi
@@ -246,15 +252,15 @@ function renderLignes() {
                 // Poids saisi : calculer le montant
                 l.montantPese = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
                 montant = l.montantPese;
-                montantDisplay = `<span class="font-semibold text-gray-800">${montant.toFixed(2)} €</span>`;
+                montantDisplay = `<span class="font-semibold text-gray-800">${eur(montant)}</span>`;
             } else {
                 // Pas encore pesé
                 montant = 0;
                 montantDisplay = `<span class="text-amber-500 font-medium text-xs">À peser</span>`;
             }
         } else {
-            montant = l.quantite * l.prixUnitaire;
-            montantDisplay = `<span class="font-semibold text-gray-800">${montant.toFixed(2)} €</span>`;
+            montant = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
+            montantDisplay = `<span class="font-semibold text-gray-800">${eur(montant)}</span>`;
         }
 
         total += montant;
@@ -265,43 +271,43 @@ function renderLignes() {
             // Ligne "à peser" : on saisit le nombre de parts. Le poids est renseigné plus tard
             // (à la pesée), depuis la liste des commandes.
             const poidsInfo = l.quantite > 0
-                ? `<div class="text-[10px] text-gray-400 mt-0.5">${l.quantite} kg pesé</div>`
+                ? `<div class="text-xs text-gray-500 mt-0.5">${nb(l.quantite)} kg pesé</div>`
                 : '';
             tr.innerHTML = `
-                <td class="py-3 px-5 text-gray-700">
-                    ${l.produitNom}
-                    <span class="ml-1 text-[10px] font-medium bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>
+                <td class="py-3 px-3 sm:px-5 text-gray-700">
+                    ${esc(l.produitNom)}
+                    <span class="ml-1 whitespace-nowrap text-[11px] font-medium bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>
                 </td>
-                <td class="py-3 px-3 text-center">
+                <td class="py-3 px-2 text-center">
                     <div class="flex items-center justify-center gap-1">
-                        <input type="number" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
+                        <input type="number" aria-label="Nombre de parts" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
                                value="${l.nombreParts || ''}" min="0" step="1" placeholder="0"
                                onchange="updateParts(${i}, this.value)">
                         <span class="text-xs text-gray-400">parts</span>
                     </div>
                     ${poidsInfo}
                 </td>
-                <td class="py-3 px-3 text-right text-gray-500">${l.prixUnitaire.toFixed(2)} €/kg</td>
-                <td class="py-3 px-3 text-right">${montantDisplay}</td>
-                <td class="py-3 px-3 text-center">
-                    <button type="button" onclick="removeLigne(${i})" class="w-7 h-7 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
+                <td class="py-3 px-3 text-right text-gray-500 whitespace-nowrap hidden sm:table-cell">${eur(l.prixUnitaire)}/kg</td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">${montantDisplay}</td>
+                <td class="py-3 px-2 text-center">
+                    <button type="button" onclick="removeLigne(${i})" aria-label="Retirer ${esc(l.produitNom)}" class="w-9 h-9 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
                 </td>`;
         } else {
             // Ligne normale
             tr.innerHTML = `
-                <td class="py-3 px-5 text-gray-700">
-                    ${l.produitNom}
-                    ${l.unite !== 'pièce' ? ' <span class="text-xs text-gray-400">(' + l.unite + ')</span>' : ''}
+                <td class="py-3 px-3 sm:px-5 text-gray-700">
+                    ${esc(l.produitNom)}
+                    ${l.unite !== 'pièce' ? ' <span class="text-xs text-gray-500">(' + esc(l.unite) + ')</span>' : ''}
                 </td>
-                <td class="py-3 px-3 text-center">
-                    <input type="number" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
+                <td class="py-3 px-2 text-center">
+                    <input type="number" aria-label="Quantité" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
                            value="${l.quantite}" min="0.5" step="0.5"
                            onchange="updateQte(${i}, this.value)">
                 </td>
-                <td class="py-3 px-3 text-right text-gray-500">${l.prixUnitaire.toFixed(2)} €</td>
-                <td class="py-3 px-3 text-right">${montantDisplay}</td>
-                <td class="py-3 px-3 text-center">
-                    <button type="button" onclick="removeLigne(${i})" class="w-7 h-7 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
+                <td class="py-3 px-3 text-right text-gray-500 whitespace-nowrap hidden sm:table-cell">${eur(l.prixUnitaire)}</td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">${montantDisplay}</td>
+                <td class="py-3 px-2 text-center">
+                    <button type="button" onclick="removeLigne(${i})" aria-label="Retirer ${esc(l.produitNom)}" class="w-9 h-9 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
                 </td>`;
         }
 
@@ -312,9 +318,12 @@ function renderLignes() {
         tbody.innerHTML = '<tr><td colspan="5" class="py-10 text-center text-gray-300"><i class="fas fa-shopping-basket text-2xl mb-2 block"></i><span class="text-sm">Panier vide</span></td></tr>';
     }
 
-    const fmt = total.toFixed(2).replace('.', ',') + ' €';
-    document.getElementById('totalLabel').textContent = fmt;
-    document.getElementById('totalFooter').textContent = fmt;
+    const nonPeses = lignes.filter(l => l.aPeser && !(l.quantite > 0)).length;
+    document.getElementById('totalLabel').textContent = eur(total);
+    document.getElementById('barTotal').textContent = eur(total) + (nonPeses ? ' + à peser' : '');
+    document.getElementById('barInfo').textContent = lignes.length
+        ? `${lignes.length} produit${lignes.length > 1 ? 's' : ''}${nonPeses ? ` · ${nonPeses} à peser (total provisoire)` : ''}`
+        : 'Panier vide';
     document.getElementById('lignesJson').value = JSON.stringify(lignes);
     updateRecap(total);
 }
@@ -322,7 +331,7 @@ function renderLignes() {
 function updateQte(i, v) {
     const q = parseFloat(v);
     if (q <= 0) lignes.splice(i, 1);
-    else lignes[i].quantite = q;
+    else if (qteConfirmee(q, lignes[i].produitNom, lignes[i].unite)) lignes[i].quantite = q;
     renderLignes();
 }
 
@@ -340,7 +349,8 @@ function updatePoids(i, v) {
 function updateParts(i, v) {
     // Nombre de parts (produit à peser) : informatif, n'affecte pas le montant.
     // 0 autorisé (produit vendu au poids seul) : la ligne reste.
-    lignes[i].nombreParts = parseFloat(v) || 0;
+    const q = parseFloat(v) || 0;
+    if (qteConfirmee(q, lignes[i].produitNom, 'parts')) lignes[i].nombreParts = q;
     renderLignes();
 }
 
@@ -362,17 +372,17 @@ function updateRecap(total) {
         if (l.aPeser) {
             const partsLabel = l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : '';
             if (l.quantite > 0) {
-                html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${partsLabel}${l.produitNom} <span class="text-gray-400">(${l.quantite} kg)</span></span><span class="font-medium text-gray-800">${l.montantPese.toFixed(2)} €</span></div>`;
+                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)} <span class="text-gray-500">(${nb(l.quantite)} kg)</span></span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(l.montantPese)}</span></div>`;
             } else {
-                html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${partsLabel}${l.produitNom}</span><span class="text-amber-500 font-medium">À peser</span></div>`;
+                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)}</span><span class="text-amber-600 font-medium whitespace-nowrap">À peser</span></div>`;
             }
         } else {
-            const m = l.quantite * l.prixUnitaire;
-            html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${l.quantite}× ${l.produitNom}</span><span class="font-medium text-gray-800">${m.toFixed(2)} €</span></div>`;
+            const m = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
+            html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${nb(l.quantite)} × ${esc(l.produitNom)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(m)}</span></div>`;
         }
     });
     html += '</div>';
-    html += `<div class="border-t border-gray-200 pt-3 flex justify-between text-base"><span class="font-semibold text-[#1c2434]">Total</span><span class="font-bold text-[#1c2434]">${total.toFixed(2)} €</span></div>`;
+    html += `<div class="border-t border-gray-200 pt-3 flex justify-between text-base"><span class="font-semibold text-[#1c2434]">Total</span><span class="font-bold text-[#1c2434]">${eur(total)}</span></div>`;
 
     // Avertissement si des produits ne sont pas pesés
     const nonPeses = lignes.filter(l => l.aPeser && l.quantite <= 0);
@@ -382,8 +392,8 @@ function updateRecap(total) {
 
     const acompte = parseFloat(document.querySelector('[name="acompte"]').value) || 0;
     if (acompte > 0) {
-        html += `<div class="flex justify-between text-sm text-gray-500 mt-2"><span>Acompte</span><span>-${acompte.toFixed(2)} €</span></div>`;
-        html += `<div class="flex justify-between text-sm font-semibold text-red-500 mt-1"><span>Reste</span><span>${(total - acompte).toFixed(2)} €</span></div>`;
+        html += `<div class="flex justify-between text-sm text-gray-500 mt-2"><span>Acompte</span><span>− ${eur(acompte)}</span></div>`;
+        html += `<div class="flex justify-between text-sm font-semibold text-red-600 mt-1"><span>Reste</span><span>${eur(total - acompte)}</span></div>`;
     }
 
     panel.innerHTML = html;
@@ -392,13 +402,22 @@ function updateRecap(total) {
 document.querySelector('[name="acompte"]')?.addEventListener('input', () => {
     const t = lignes.reduce((s, l) => {
         if (l.aPeser) return s + (l.montantPese || 0);
-        return s + l.quantite * l.prixUnitaire;
+        return s + Math.round(l.quantite * l.prixUnitaire * 100) / 100;
     }, 0);
     updateRecap(t);
 });
 
+// Avertir avant de quitter la page si la saisie n'est pas enregistrée
+const etatInitial = () => JSON.stringify([lignes, [...new FormData(document.getElementById('commandeForm'))].filter(([k]) => k !== 'lignes_json')]);
+const saisieInitiale = etatInitial();
+let enregistrement = false;
+window.addEventListener('beforeunload', e => {
+    if (!enregistrement && etatInitial() !== saisieInitiale) { e.preventDefault(); e.returnValue = ''; }
+});
+
 document.getElementById('commandeForm').addEventListener('submit', function(e) {
-    if (!lignes.length) { e.preventDefault(); alert('Ajoutez au moins un produit.'); }
+    if (!lignes.length) { e.preventDefault(); alert('Ajoutez au moins un produit.'); return; }
+    enregistrement = true;
 });
 </script>
 {% endblock %}
