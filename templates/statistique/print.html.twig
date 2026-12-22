@@ -53,6 +53,8 @@
         .indic-table td.r { text-align: right; font-weight: bold; }
 
         .empty { text-align: center; color: #999; padding: 40px 0; }
+        .filtres { font-size: 9.5pt; color: #555; margin: -5px 0 12px; }
+        .data-table td.detail { font-size: 8.5pt; color: #555; }
 
         .footer { margin-top: 30px; font-size: 8pt; color: #999; text-align: center; }
     </style>
@@ -75,6 +77,14 @@
     </table>
 
     <hr>
+
+    {% if filtres.date or filtres.lieu %}
+    <p class="filtres"><strong>Filtre :</strong>
+        {% if filtres.date %}retrait {{ filtres.date == aucun ? 'sans date' : 'le ' ~ filtres.date|date('d/m/Y') }}{% endif %}
+        {% if filtres.date and filtres.lieu %} · {% endif %}
+        {% if filtres.lieu %}{{ filtres.lieu == aucun ? 'sans lieu' : (options.lieux[filtres.lieu] ?? {nom: '?'}).nom }}{% endif %}
+    </p>
+    {% endif %}
 
     <table class="kpi-table">
         <tr>
@@ -125,8 +135,9 @@
         <thead>
             <tr>
                 <th>Produit</th>
-                <th class="r" style="width:90px;">Quantité</th>
-                <th style="width:90px;">Unité</th>
+                <th class="r" style="width:60px;">Qté</th>
+                <th style="width:60px;">Unité</th>
+                <th style="width:220px;">Détail (nb cmd × qté)</th>
             </tr>
         </thead>
         <tbody>
@@ -135,13 +146,14 @@
                 <td>{{ item.produit_nom }}</td>
                 <td class="r qte">{{ item.quantite }}</td>
                 <td>{{ item.unite }}</td>
+                <td class="detail">{% for d in item.detail %}{{ d[0] }}×{{ d[1] }}{{ not loop.last ? ' · ' }}{% endfor %}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 
     {% else %}
-    <p class="empty">Aucune commande pour cette carte.</p>
+    <p class="empty">{{ filtres.date or filtres.lieu ? 'Aucune commande pour ces critères.' : 'Aucune commande pour cette carte.' }}</p>
     {% endif %}
 
     <div class="footer">
