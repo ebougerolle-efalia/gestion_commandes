@@ -98,6 +98,9 @@
             </td>
             <td style="width:50%; vertical-align:top;">
                 <table>
+                    {% if commande.lieuRetrait %}
+                    <tr><td class="label">Lieu retrait</td><td>{{ commande.lieuRetrait.nom }}</td></tr>
+                    {% endif %}
                     {% if commande.dateRetrait %}
                     <tr><td class="label">Date retrait</td><td>{{ commande.dateRetrait|date('d/m/Y') }}{% if commande.creneauRetrait %} — {{ commande.creneauRetrait }}{% endif %}</td></tr>
                     {% endif %}

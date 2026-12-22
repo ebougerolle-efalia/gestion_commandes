@@ -109,7 +109,8 @@
                 aPeser: ligne.aPeser,
                 commentaire: ligne.commentaire,
                 dateRetrait: cmd.dateRetrait,
-                creneauRetrait: cmd.creneauRetrait
+                creneauRetrait: cmd.creneauRetrait,
+                lieuRetrait: cmd.lieuRetrait ? cmd.lieuRetrait.nom : null
             }]) %}
         {% endfor %}
     {% endfor %}
@@ -137,8 +138,8 @@
             {% if etiq.commentaire %}
             <div class="commentaire">→ {{ etiq.commentaire|length > 45 ? etiq.commentaire[:45] ~ '...' : etiq.commentaire }}</div>
             {% endif %}
-            {% if etiq.dateRetrait %}
-            <div class="retrait">{{ etiq.dateRetrait|date('d/m/Y') }}{% if etiq.creneauRetrait %} · {{ etiq.creneauRetrait }}{% endif %}</div>
+            {% if etiq.dateRetrait or etiq.lieuRetrait %}
+            <div class="retrait">{{ etiq.dateRetrait ? etiq.dateRetrait|date('d/m/Y') }}{% if etiq.dateRetrait and etiq.creneauRetrait %} · {{ etiq.creneauRetrait }}{% endif %}{% if etiq.lieuRetrait %}{{ etiq.dateRetrait ? ' · ' }}{{ etiq.lieuRetrait }}{% endif %}</div>
             {% endif %}
         </div>
         {% endfor %}

@@ -7,6 +7,7 @@ use App\Entity\Commande;
 use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
+use App\Repository\LieuRetraitRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -55,6 +56,7 @@ class CommandeController extends AbstractController
         int $carteId,
         CarteRepository $carteRepo,
         CommandeRepository $cmdRepo,
+        LieuRetraitRepository $lieuRepo,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -64,7 +66,7 @@ class CommandeController extends AbstractController
         }
 
         if ($request->isMethod('POST')) {
-            return $this->handleSave($carte, null, $request, $cmdRepo, $em);
+            return $this->handleSave($carte, null, $request, $cmdRepo, $lieuRepo, $em);
         }
 
         return $this->render('commande/form.html.twig', [
@@ -72,6 +74,7 @@ class CommandeController extends AbstractController
             'cartes' => $carteRepo->findAllOrdered(),
             'commande' => null,
             'prochainNumero' => $cmdRepo->getProchainNumero($carte),
+            'lieuxRetrait' => $lieuRepo->findActifs(),
         ]);
     }
 
@@ -82,6 +85,7 @@ class CommandeController extends AbstractController
         int $id,
         CarteRepository $carteRepo,
         CommandeRepository $cmdRepo,
+        LieuRetraitRepository $lieuRepo,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -92,7 +96,7 @@ class CommandeController extends AbstractController
         }
 
         if ($request->isMethod('POST')) {
-            return $this->handleSave($carte, $commande, $request, $cmdRepo, $em);
+            return $this->handleSave($carte, $commande, $request, $cmdRepo, $lieuRepo, $em);
         }
 
         return $this->render('commande/form.html.twig', [
@@ -100,7 +104,24 @@ class CommandeController extends AbstractController
             'cartes' => $carteRepo->findAllOrdered(),
             'commande' => $commande,
             'prochainNumero' => $commande->getNumero(),
+            'lieuxRetrait' => $this->lieuxProposes($lieuRepo, $commande),
         ]);
+    }
+
+    /**
+     * Lieux proposés dans le formulaire : les lieux actifs, plus le lieu actuel
+     * de la commande s'il a été désactivé depuis (pour ne pas le perdre en modifiant).
+     *
+     * @return \App\Entity\LieuRetrait[]
+     */
+    private function lieuxProposes(LieuRetraitRepository $lieuRepo, Commande $commande): array
+    {
+        $lieux = $lieuRepo->findActifs();
+        $actuel = $commande->getLieuRetrait();
+        if ($actuel && !in_array($actuel, $lieux, true)) {
+            $lieux[] = $actuel;
+        }
+        return $lieux;
     }
 
     /** Traitement sauvegarde commande (create ou update) */
@@ -109,6 +130,7 @@ class CommandeController extends AbstractController
         ?Commande $commande,
         Request $request,
         CommandeRepository $cmdRepo,
+        LieuRetraitRepository $lieuRepo,
         EntityManagerInterface $em
     ): Response {
         $isNew = $commande === null;
@@ -124,6 +146,9 @@ class CommandeController extends AbstractController
         $commande->setAcompte((float) $request->request->get('acompte', 0));
         $commande->setCommentaire($request->request->get('commentaire'));
         $commande->setCreneauRetrait($request->request->get('creneau_retrait'));
+        // (int) plutôt que getInt() : getInt() rejette (400) la valeur vide de l'option « — »
+        $lieuId = (int) $request->request->get('lieu_retrait_id', '');
+        $commande->setLieuRetrait($lieuId ? $lieuRepo->find($lieuId) : null);
 
         $dateRetrait = $request->request->get('date_retrait');
         if ($dateRetrait) {
