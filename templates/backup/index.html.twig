@@ -9,7 +9,7 @@
         <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Sauvegarder</h3></div>
         <div class="p-6">
             <p class="text-sm text-gray-500 mb-5">Exporte toutes les données (cartes, catégories, produits, commandes) dans un fichier JSON.</p>
-            <a href="{{ path('app_backup_export') }}" class="inline-flex items-center gap-2 rounded-lg bg-green-500 hover:bg-green-600 px-6 py-3 text-sm font-medium text-white transition-colors">
+            <a href="{{ path('app_backup_export') }}" class="btn btn-primary">
                 <i class="fas fa-download text-[12px]"></i> Télécharger la sauvegarde
             </a>
         </div>
@@ -28,7 +28,7 @@
                     <span class="block text-sm font-medium text-gray-600 mb-1.5">Fichier .json</span>
                     <input type="file" name="backup_file" accept=".json" required class="block w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-600 hover:file:bg-blue-100 file:cursor-pointer cursor-pointer border border-gray-200 rounded-lg">
                 </label>
-                <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-600 px-5 py-2.5 text-sm font-medium text-white transition-colors">
+                <button type="submit" class="btn btn-danger">
                     <i class="fas fa-upload text-[12px]"></i> Restaurer
                 </button>
             </form>

@@ -66,15 +66,15 @@
             </span>
             <div class="flex items-center gap-2">
                 {% if criteres.produit or criteres.date or criteres.lieu or criteres.tri != triDefaut %}
-                <a href="{{ path('app_commande_etiquettes', {carteId: carte.id}) }}" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50">Réinitialiser</a>
+                <a href="{{ path('app_commande_etiquettes', {carteId: carte.id}) }}" class="btn btn-secondary">Réinitialiser</a>
                 {% endif %}
                 {% if nbEtiquettes > 0 %}
                 <a href="{{ path('app_commande_etiquettes_pdf', {carteId: carte.id}|merge(criteres|filter(v => v != ''))) }}" target="_blank" id="btnImprimer"
-                   class="inline-flex items-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors">
+                   class="btn btn-primary">
                     <i class="fas fa-print text-[11px]"></i> Imprimer
                 </a>
                 {% else %}
-                <span class="inline-flex items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-medium text-white opacity-40 cursor-not-allowed"><i class="fas fa-print text-[11px]"></i> Imprimer</span>
+                <span class="btn btn-primary" aria-disabled="true"><i class="fas fa-print text-[11px]"></i> Imprimer</span>
                 {% endif %}
             </div>
         </div>
