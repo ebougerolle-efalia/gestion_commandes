@@ -382,11 +382,10 @@ document.querySelectorAll('.cmd-row').forEach(row => {
         const detail = getDetailRow(this);
         if (!detail) return;
         const icon = this.querySelector('.chevron-icon');
-        const open = detail.style.display === 'none' || !detail.style.display;
+        // Le détail est masqué par display:none ; affiché, il vaut '' (d'où l'ancien bug : on ne pouvait plus replier)
+        const open = detail.style.display === 'none';
         detail.style.display = open ? '' : 'none';
         icon.classList.toggle('open', open);
-        // Si on ferme, s'assurer que display est bien 'none'
-        if (!open) detail.style.display = 'none';
     });
 });
 
