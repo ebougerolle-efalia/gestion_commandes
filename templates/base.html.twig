@@ -32,26 +32,30 @@
 
 <div class="flex h-full overflow-hidden">
     {# ===== SIDEBAR ===== #}
-    <aside id="sidebar" class="sidebar fixed inset-y-0 left-0 z-50 w-[280px] flex flex-col overflow-y-auto transition-transform duration-300 lg:translate-x-0 -translate-x-full">
+    <aside id="sidebar" class="sidebar fixed inset-y-0 left-0 z-50 w-[280px] flex flex-col overflow-y-auto transition-transform duration-300 xl:translate-x-0 -translate-x-full">
         {# Logo #}
-        <a href="{{ path('app_home') }}" class="flex items-center gap-3 px-7 py-6 border-b border-white/[.06]">
-            <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
-                <i class="fas fa-store text-blue-400 text-sm"></i>
-            </div>
-            <span class="text-xl text-white font-semibold tracking-tight">Bougerolle</span>
-        </a>
+        <div class="flex items-center border-b border-white/[.06]">
+            <a href="{{ path('app_home') }}" class="flex-1 flex items-center gap-3 px-7 py-6">
+                <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-store text-blue-400 text-sm"></i>
+                </div>
+                <span class="text-xl text-white font-semibold tracking-tight">Bougerolle</span>
+            </a>
+            <button type="button" onclick="toggleSidebar()" class="xl:hidden mr-4 w-10 h-10 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center" aria-label="Fermer le menu"><i class="fas fa-times"></i></button>
+        </div>
 
         <nav class="flex-1 py-5 px-4">
-            {% if carte is defined and carte %}
-            <p class="px-4 mb-3 text-[11px] font-semibold uppercase tracking-[.08em] text-gray-500">Carte : {{ carte.nom }}</p>
+            {% set carteNav = (carte is defined and carte) ? carte : carte_courante.get() %}
+            {% if carteNav %}
+            <p class="px-4 mb-3 text-[11px] font-semibold uppercase tracking-[.08em] text-gray-500">Carte : {{ carteNav.nom }}</p>
             <ul class="space-y-0.5 mb-6">
-                <li><a href="{{ path('app_commande_index', {carteId: carte.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') == 'app_commande_index' ? 'active' }}"><i class="sidebar-icon fas fa-clipboard-list w-5 text-center text-[13px]"></i>Commandes</a></li>
-                <li><a href="{{ path('app_commande_new', {carteId: carte.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') == 'app_commande_new' or app.request.get('_route') == 'app_commande_edit' ? 'active' }}"><i class="sidebar-icon fas fa-cart-plus w-5 text-center text-[13px]"></i>Saisie commande</a></li>
-                <li><a href="{{ path('app_commande_etiquettes', {carteId: carte.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') == 'app_commande_etiquettes' ? 'active' }}"><i class="sidebar-icon fas fa-print w-5 text-center text-[13px]"></i>Étiquettes</a></li>
+                <li><a href="{{ path('app_commande_index', {carteId: carteNav.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') == 'app_commande_index' ? 'active' }}"><i class="sidebar-icon fas fa-clipboard-list w-5 text-center text-[13px]"></i>Commandes</a></li>
+                <li><a href="{{ path('app_commande_new', {carteId: carteNav.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') == 'app_commande_new' or app.request.get('_route') == 'app_commande_edit' ? 'active' }}"><i class="sidebar-icon fas fa-cart-plus w-5 text-center text-[13px]"></i>Saisie commande</a></li>
+                <li><a href="{{ path('app_commande_etiquettes', {carteId: carteNav.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') == 'app_commande_etiquettes' ? 'active' }}"><i class="sidebar-icon fas fa-print w-5 text-center text-[13px]"></i>Étiquettes</a></li>
                 {% if is_granted('ROLE_ADMIN') %}
-                <li><a href="{{ path('app_produit_index', {carteId: carte.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') starts with 'app_produit' ? 'active' }}"><i class="sidebar-icon fas fa-box-open w-5 text-center text-[13px]"></i>Produits</a></li>
-                <li><a href="{{ path('app_categorie_index', {carteId: carte.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') starts with 'app_categorie' ? 'active' }}"><i class="sidebar-icon fas fa-tags w-5 text-center text-[13px]"></i>Catégories</a></li>
-                <li><a href="{{ path('app_statistique_index', {carteId: carte.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') starts with 'app_statistique' ? 'active' }}"><i class="sidebar-icon fas fa-chart-pie w-5 text-center text-[13px]"></i>Statistiques</a></li>
+                <li><a href="{{ path('app_produit_index', {carteId: carteNav.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') starts with 'app_produit' ? 'active' }}"><i class="sidebar-icon fas fa-box-open w-5 text-center text-[13px]"></i>Produits</a></li>
+                <li><a href="{{ path('app_categorie_index', {carteId: carteNav.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') starts with 'app_categorie' ? 'active' }}"><i class="sidebar-icon fas fa-tags w-5 text-center text-[13px]"></i>Catégories</a></li>
+                <li><a href="{{ path('app_statistique_index', {carteId: carteNav.id}) }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ app.request.get('_route') starts with 'app_statistique' ? 'active' }}"><i class="sidebar-icon fas fa-chart-pie w-5 text-center text-[13px]"></i>Statistiques</a></li>
                 {% endif %}
             </ul>
             {% endif %}
@@ -82,20 +86,20 @@
     </aside>
 
     {# ===== MAIN ===== #}
-    <div class="flex-1 flex flex-col lg:ml-[280px] h-full overflow-hidden">
+    <div class="flex-1 flex flex-col xl:ml-[280px] h-full overflow-hidden min-w-0">
         {# Header #}
-        <header class="flex-shrink-0 z-40 bg-white border-b border-gray-200/80 px-4 lg:px-8 min-h-[72px] h-[72px] flex items-center justify-between shadow-sm overflow-hidden">
-            <div class="flex items-center gap-4">
-                <button onclick="toggleSidebar()" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+        {% set routeSaisie = app.request.get('_route') in ['app_commande_new', 'app_commande_edit'] %}
+        <header class="flex-shrink-0 z-40 bg-white border-b border-gray-200/80 px-4 lg:px-8 py-3 min-h-[72px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 shadow-sm">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="toggleSidebar()" class="xl:hidden w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Menu">
                     <i class="fas fa-bars text-sm"></i>
                 </button>
-                <div>
-                    <h1 class="text-lg font-semibold text-[#1c2434] leading-tight">{% block page_title %}{% endblock %}</h1>
-                    <p class="text-xs text-gray-400 leading-tight h-4">{% block page_subtitle %}{% if carte is defined and carte %}{{ carte.nom }}{% endif %}{% endblock %}&nbsp;</p>
-                </div>
+                <h1 class="text-lg font-semibold text-[#1c2434] leading-tight truncate">{% block page_title %}{% endblock %}</h1>
+                {% block page_subtitle %}{% if carte is defined and carte %}<span class="flex-shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#1c2434] px-3 py-1 text-xs font-semibold text-white" title="Carte en cours"><i class="fas fa-layer-group text-[10px] text-blue-300"></i>{{ carte.nom }}</span>{% endif %}{% endblock %}
             </div>
-            <div class="flex items-center gap-3">
-                {% if cartes is defined and cartes|length > 1 and carte is defined %}
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                {# Pas de changement de carte pendant une saisie (la commande en cours serait perdue) #}
+                {% if cartes is defined and cartes|length > 1 and carte is defined and not routeSaisie %}
                 <select class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
                         onchange="window.location.href=this.value">
                     {% for c in cartes %}
@@ -108,16 +112,17 @@
         </header>
 
         {# Content - scrollable #}
-        <main class="flex-1 overflow-y-auto p-4 lg:p-7">
+        {# Saisie : pas de marge basse, la barre d'enregistrement colle au bas de l'écran. Ailleurs : place pour le bouton flottant #}
+        <main class="flex-1 overflow-y-auto p-4 lg:p-7 {{ routeSaisie ? 'pb-0 lg:pb-0 xl:pb-3' : 'pb-24 lg:pb-7' }}">
             {% for type, messages in app.flashes %}
                 {% for message in messages %}
                 <div class="mb-4 flex items-center gap-3 rounded-xl px-5 py-3.5 text-sm border
                     {{ type == 'success' ? 'bg-green-50 text-green-700 border-green-200' : '' }}
                     {{ type == 'danger' ? 'bg-red-50 text-red-700 border-red-200' : '' }}
-                    {{ type == 'warning' ? 'bg-amber-50 text-amber-700 border-amber-200' : '' }} flash-msg">
+                    {{ type == 'warning' ? 'bg-amber-50 text-amber-700 border-amber-200' : '' }} flash-msg {{ type == 'success' ? 'flash-auto' }}">
                     <i class="fas fa-{{ type == 'success' ? 'check-circle' : (type == 'danger' ? 'times-circle' : 'exclamation-triangle') }} text-[15px]"></i>
                     <span class="flex-1">{{ message }}</span>
-                    <button onclick="this.closest('.flash-msg').remove()" class="opacity-40 hover:opacity-100 text-lg leading-none">&times;</button>
+                    <button onclick="this.closest('.flash-msg').remove()" class="opacity-40 hover:opacity-100 text-lg leading-none w-8 h-8" aria-label="Fermer">&times;</button>
                 </div>
                 {% endfor %}
             {% endfor %}
@@ -126,8 +131,12 @@
     </div>
 </div>
 
+{% if carteNav is defined and carteNav and not routeSaisie %}
+<a href="{{ path('app_commande_new', {carteId: carteNav.id}) }}" class="lg:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center" aria-label="Nouvelle commande" title="Nouvelle commande sur {{ carteNav.nom }}"><i class="fas fa-plus text-lg"></i></a>
+{% endif %}
+
 {# Sidebar overlay mobile #}
-<div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden" onclick="toggleSidebar()"></div>
+<div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-40 hidden xl:hidden" onclick="toggleSidebar()"></div>
 
 <script>
 function toggleSidebar() {
@@ -135,7 +144,7 @@ function toggleSidebar() {
     sb.classList.toggle('-translate-x-full');
     ov.classList.toggle('hidden');
 }
-setTimeout(() => document.querySelectorAll('.flash-msg').forEach(el => { el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(),300); }), 4000);
+setTimeout(() => document.querySelectorAll('.flash-auto').forEach(el => { el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(),300); }), 4000);
 </script>
 {% block javascripts %}{% endblock %}
 </body>

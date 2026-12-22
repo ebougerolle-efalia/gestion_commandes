@@ -4,11 +4,11 @@
 {% block page_actions %}
     {% if commandes|length > 0 %}
     <a href="{{ path('app_commande_pdf_all', {carteId: carte.id}) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Toutes les fiches commande en un seul PDF">
-        <i class="fas fa-file-pdf text-[11px]"></i> Imprimer toutes les fiches
+        <i class="fas fa-file-pdf text-[11px]"></i> <span class="hidden sm:inline">Imprimer toutes les fiches</span><span class="sm:hidden">Fiches</span>
     </a>
     {% endif %}
-    <a href="{{ path('app_commande_new', {carteId: carte.id}) }}" class="inline-flex items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-600 transition-colors">
-        <i class="fas fa-plus text-[11px]"></i> Nouvelle commande
+    <a href="{{ path('app_commande_new', {carteId: carte.id}) }}" class="hidden sm:inline-flex items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-600 transition-colors">
+        <i class="fas fa-plus text-[11px]"></i> <span class="hidden sm:inline">Nouvelle commande</span><span class="sm:hidden">Nouvelle</span>
     </a>
 {% endblock %}
 
@@ -104,13 +104,13 @@
                     <th class="py-3 pl-5 pr-2 w-8"></th>
                     <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500">N°</th>
                     <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500">Client</th>
-                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 hidden md:table-cell">Téléphone</th>
-                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-right">Total</th>
-                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-right hidden lg:table-cell">Acompte</th>
+                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 hidden xl:table-cell">Téléphone</th>
+                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-right hidden sm:table-cell">Total</th>
+                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-right hidden xl:table-cell">Acompte</th>
                     <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-right">Reste</th>
-                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 hidden lg:table-cell">Retrait</th>
-                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-center">Articles</th>
-                    <th class="py-3 px-3 pr-5 text-xs font-medium uppercase tracking-wider text-gray-500 text-center">Actions</th>
+                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 hidden md:table-cell">Retrait</th>
+                    <th class="py-3 px-3 text-xs font-medium uppercase tracking-wider text-gray-500 text-center hidden lg:table-cell">Articles</th>
+                    <th class="py-3 px-3 pr-5 text-xs font-medium uppercase tracking-wider text-gray-500 text-center hidden sm:table-cell">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
@@ -119,33 +119,33 @@
                     <td class="py-3.5 pl-5 pr-2">
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
-                    <td class="py-3.5 px-3">
-                        <span class="font-semibold text-sm text-[#1c2434]">{{ cmd.numero }}</span>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                        <span class="font-semibold text-sm text-[#1c2434]"><span class="sm:hidden">{{ cmd.numero|split('-')|last }}</span><span class="hidden sm:inline">{{ cmd.numero }}</span></span>
                         {% if cmd.numeroDevis %}<br><span class="text-[11px] text-gray-400">{{ cmd.numeroDevis }}</span>{% endif %}
                     </td>
                     <td class="py-3.5 px-3">
                         <span class="text-sm text-gray-700 font-medium">{{ cmd.nomClient }}</span>
                     </td>
-                    <td class="py-3.5 px-3 hidden md:table-cell">
+                    <td class="py-3.5 px-3 hidden xl:table-cell whitespace-nowrap">
                         <a href="tel:{{ cmd.telephone }}" class="text-sm text-blue-500 hover:text-blue-700">{{ cmd.telephone }}</a>
                     </td>
-                    <td class="py-3.5 px-3 text-right">
+                    <td class="py-3.5 px-3 text-right whitespace-nowrap hidden sm:table-cell">
                         <span class="text-sm font-semibold text-[#1c2434]">{{ cmd.total|number_format(2, ',', ' ') }} €</span>
                     </td>
-                    <td class="py-3.5 px-3 text-right hidden lg:table-cell">
+                    <td class="py-3.5 px-3 text-right hidden xl:table-cell whitespace-nowrap">
                         <span class="text-sm text-gray-500">{{ cmd.acompte|number_format(2, ',', ' ') }} €</span>
                     </td>
-                    <td class="py-3.5 px-3 text-right" id="reste-{{ cmd.id }}">
+                    <td class="py-3.5 px-3 text-right whitespace-nowrap" id="reste-{{ cmd.id }}">
                         {{ _self.badgeReste(cmd.reste, cmd.nbAPeser) }}
                     </td>
-                    <td class="py-3.5 px-3 hidden lg:table-cell">
+                    <td class="py-3.5 px-3 hidden md:table-cell whitespace-nowrap">
                         {% if cmd.dateRetrait %}
                             <span class="text-sm text-gray-700">{{ cmd.dateRetrait|date('d/m/Y') }}</span>
-                            {% if cmd.creneauRetrait %}<br><span class="text-[11px] text-gray-400">{{ cmd.creneauRetrait }}</span>{% endif %}
+                            {% if cmd.creneauRetrait %}<span class="text-[13px] text-gray-500"> · {{ cmd.creneauRetrait }}</span>{% endif %}
                         {% elseif not cmd.lieuRetrait %}<span class="text-gray-300">—</span>{% endif %}
-                        {% if cmd.lieuRetrait %}<br><span class="text-[11px] text-gray-500"><i class="fas fa-map-marker-alt mr-1 text-gray-300"></i>{{ cmd.lieuRetrait.nom }}</span>{% endif %}
+                        {% if cmd.lieuRetrait %}<br><span class="text-[13px] text-gray-600"><i class="fas fa-map-marker-alt mr-1 text-gray-400"></i>{{ cmd.lieuRetrait.nom }}</span>{% endif %}
                     </td>
-                    <td class="py-3.5 px-3 text-center">
+                    <td class="py-3.5 px-3 text-center hidden lg:table-cell">
                         {% set nbFait = 0 %}{% for l in cmd.lignes %}{% if l.produitFait %}{% set nbFait = nbFait + 1 %}{% endif %}{% endfor %}
                         {% if nbFait == cmd.lignes|length and cmd.lignes|length > 0 %}
                             <span class="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-600"><i class="fas fa-check text-[9px]"></i> {{ cmd.lignes|length }}</span>
@@ -155,11 +155,11 @@
                             <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500">{{ cmd.lignes|length }}</span>
                         {% endif %}
                     </td>
-                    <td class="py-3.5 px-3 pr-5 text-center" onclick="event.stopPropagation()">
+                    <td class="py-3.5 px-3 pr-5 text-center hidden sm:table-cell" onclick="event.stopPropagation()">
                         <div class="inline-flex items-center gap-1">
                             <a href="{{ path('app_commande_edit', {carteId: carte.id, id: cmd.id}) }}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors" title="Modifier"><i class="fas fa-pencil-alt text-xs"></i></a>
                             <a href="{{ path('app_commande_pdf', {carteId: carte.id, id: cmd.id}) }}" target="_blank" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" title="PDF"><i class="fas fa-file-pdf text-xs"></i></a>
-                            <button onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}','{{ cmd.numero }}')" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Supprimer"><i class="fas fa-trash text-xs"></i></button>
+                            <button onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}', {{ cmd.numero|json_encode }})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Supprimer"><i class="fas fa-trash text-xs"></i></button>
                         </div>
                     </td>
                 </tr>
@@ -167,6 +167,17 @@
                 <tr class="detail-row" id="detail-{{ cmd.id }}" style="display:none">
                     <td colspan="10" class="p-0">
                         <div class="bg-[#f8fafc] px-6 py-4 border-l-[3px] border-blue-400 mx-4 mb-3 rounded-lg">
+                            <div class="sm:hidden flex gap-2 mb-3">
+                                <a href="{{ path('app_commande_edit', {carteId: carte.id, id: cmd.id}) }}" class="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-white px-3 py-2.5 text-sm font-medium"><i class="fas fa-pencil-alt text-xs"></i> Modifier</a>
+                                <a href="{{ path('app_commande_pdf', {carteId: carte.id, id: cmd.id}) }}" target="_blank" class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700"><i class="fas fa-file-pdf text-xs"></i> Fiche</a>
+                                <button type="button" onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}', {{ cmd.numero|json_encode }})" class="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm text-red-600" aria-label="Supprimer"><i class="fas fa-trash text-xs"></i></button>
+                            </div>
+                            <p class="xl:hidden text-sm text-gray-600 mb-3 flex flex-wrap gap-x-5 gap-y-1">
+                                <a href="tel:{{ cmd.telephone }}" class="text-blue-600"><i class="fas fa-phone mr-1.5 text-xs"></i>{{ cmd.telephone }}</a>
+                                <span class="md:hidden"><i class="fas fa-calendar mr-1.5 text-xs text-gray-400"></i>{{ cmd.dateRetrait ? cmd.dateRetrait|date('d/m/Y') : 'Sans date' }}{{ cmd.creneauRetrait ? ' · ' ~ cmd.creneauRetrait }}{{ cmd.lieuRetrait ? ' · ' ~ cmd.lieuRetrait.nom }}</span>
+                                <span class="sm:hidden">Total : {{ cmd.total|number_format(2, ',', ' ') }} €</span>
+                                <span>Acompte : {{ cmd.acompte|number_format(2, ',', ' ') }} €</span>
+                            </p>
                             {% if cmd.commentaire %}<p class="text-sm text-gray-500 italic mb-3"><i class="fas fa-comment-alt mr-1.5 text-gray-300"></i>{{ cmd.commentaire }}</p>{% endif %}
                             <table class="w-full max-w-2xl text-sm">
                                 <thead><tr class="text-[11px] uppercase tracking-wider text-gray-400 border-b border-gray-200/60"><th class="pb-2 text-left font-medium">Produit</th><th class="pb-2 text-center font-medium w-28">Qté / Poids</th><th class="pb-2 text-right font-medium w-24">P.U.</th><th class="pb-2 text-right font-medium w-28">Montant</th><th class="pb-2 text-center font-medium w-14">Fait</th></tr></thead>

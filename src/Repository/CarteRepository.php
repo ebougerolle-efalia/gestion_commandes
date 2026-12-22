@@ -24,4 +24,15 @@ class CarteRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /** Carte qui a reçu la commande la plus récente */
+    public function findAvecCommandeLaPlusRecente(): ?Carte
+    {
+        return $this->createQueryBuilder('c')
+            ->join('c.commandes', 'cmd')
+            ->orderBy('cmd.createdAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 }
