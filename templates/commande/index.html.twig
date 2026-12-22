@@ -29,6 +29,10 @@
     .production-badge:hover { background:#f9fafb; }
     .production-badge.fait { background:#16a34a; color:#fff; border-color:#16a34a; }
     .production-badge.fait:hover { background:#15803d; }
+    .puce { display:inline-flex; align-items:center; gap:.35rem; height:2.25rem; padding:0 .8rem; border:1px solid #e5e7eb; border-radius:9999px; background:#fff; color:#4b5563; font-size:.8125rem; white-space:nowrap; cursor:pointer; transition:background-color .15s, border-color .15s; }
+    .puce:hover { border-color:#93c5fd; }
+    .puce[aria-pressed="true"] { background:#1c2434; border-color:#1c2434; color:#fff; font-weight:600; }
+    .puce .nb { font-size:.75rem; opacity:.6; font-variant-numeric:tabular-nums; }
 </style>
 {% endblock %}
 
@@ -80,6 +84,37 @@
         </div>
     </div>
 
+    {# Filtres en puces (mémorisés le temps de la session, par carte) #}
+    {% if commandes|length > 0 %}
+    {% set jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'] %}
+    {% set datesListe = {} %}{% set lieuxListe = {} %}
+    {% for cmd in commandes %}
+        {% set k = cmd.dateRetrait ? cmd.dateRetrait|date('Y-m-d') : 'aucune' %}
+        {% set datesListe = datesListe|merge({(k): (datesListe[k] ?? 0) + 1}) %}
+        {% set kl = cmd.lieuRetrait ? 'l' ~ cmd.lieuRetrait.id : 'aucun' %}
+        {% set lieuxListe = lieuxListe|merge({(kl): {nom: cmd.lieuRetrait ? cmd.lieuRetrait.nom : 'Sans lieu', nb: (lieuxListe[kl].nb ?? 0) + 1}}) %}
+    {% endfor %}
+    <div id="filtres" class="px-5 py-3 border-b border-gray-100 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible items-center" role="group" aria-label="Filtres">
+        {% if datesListe|length > 1 %}
+        {% for d in datesListe|keys|filter(k => k != 'aucune')|sort %}
+        <button type="button" class="puce" data-filtre="date" data-valeur="{{ d }}" aria-pressed="false"><i class="fas fa-calendar-day text-[11px] opacity-60"></i>{{ jours[d|date('w')] }} {{ d|date('d/m') }} <span class="nb">{{ datesListe[d] }}</span></button>
+        {% endfor %}
+        {% if datesListe.aucune is defined %}<button type="button" class="puce" data-filtre="date" data-valeur="aucune" aria-pressed="false">Sans date <span class="nb">{{ datesListe.aucune }}</span></button>{% endif %}
+        <span class="w-px h-6 bg-gray-200 flex-shrink-0 mx-1"></span>
+        {% endif %}
+        {% if lieuxListe|length > 1 %}
+        {% for k, l in lieuxListe %}
+        <button type="button" class="puce" data-filtre="lieu" data-valeur="{{ k }}" aria-pressed="false"><i class="fas fa-map-marker-alt text-[11px] opacity-60"></i>{{ l.nom }} <span class="nb">{{ l.nb }}</span></button>
+        {% endfor %}
+        <span class="w-px h-6 bg-gray-200 flex-shrink-0 mx-1"></span>
+        {% endif %}
+        <button type="button" class="puce" data-filtre="statut" data-valeur="apeser" aria-pressed="false">À peser</button>
+        <button type="button" class="puce" data-filtre="statut" data-valeur="nonsolde" aria-pressed="false">Non soldé</button>
+        <button type="button" class="puce" data-filtre="statut" data-valeur="pasprete" aria-pressed="false">Pas prête</button>
+        <button type="button" id="btnReinitFiltres" class="hidden flex-shrink-0 ml-1 text-sm text-blue-600 font-medium hover:underline whitespace-nowrap" onclick="reinitialiserFiltres()">Tout afficher</button>
+    </div>
+    {% endif %}
+
     {# Table #}
     <div class="overflow-x-auto">
         <table class="w-full" id="tableCommandes">
@@ -99,16 +134,20 @@
             </thead>
             <tbody class="divide-y divide-gray-100">
                 {% for cmd in commandes %}
-                <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }} {{ cmd.lieuRetrait ? cmd.lieuRetrait.nom|lower }}">
+                {% set pret = cmd.lignes|length > 0 and cmd.lignes|filter(l => not l.produitFait)|length == 0 %}
+                <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }} {{ cmd.lieuRetrait ? cmd.lieuRetrait.nom|lower }}"
+                    data-date="{{ cmd.dateRetrait ? cmd.dateRetrait|date('Y-m-d') : 'aucune' }}" data-lieu="{{ cmd.lieuRetrait ? 'l' ~ cmd.lieuRetrait.id : 'aucun' }}"
+                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}">
                     <td class="py-3.5 pl-5 pr-2">
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
                     <td class="py-3.5 px-3 whitespace-nowrap">
-                        <span class="font-semibold text-sm text-[#1c2434]"><span class="sm:hidden">{{ cmd.numero|split('-')|last }}</span><span class="hidden sm:inline">{{ cmd.numero }}</span></span>
+                        <span class="text-sm"><span class="hidden sm:inline text-gray-400">{{ cmd.numero|split('-')|slice(0, -1)|join('-') }}-</span><span class="font-semibold text-[#1c2434]">{{ cmd.numero|split('-')|last }}</span></span>
                         {% if cmd.numeroDevis %}<br><span class="text-[11px] text-gray-400">{{ cmd.numeroDevis }}</span>{% endif %}
                     </td>
                     <td class="py-3.5 px-3">
                         <span class="text-sm text-gray-700 font-medium">{{ cmd.nomClient }}</span>
+                        <span class="md:hidden block text-xs text-gray-500 mt-0.5">{{ cmd.dateRetrait ? jours[cmd.dateRetrait|date('w')] ~ ' ' ~ cmd.dateRetrait|date('d/m') : 'Sans date' }}{{ cmd.creneauRetrait ? ' · ' ~ cmd.creneauRetrait }}{{ cmd.lieuRetrait ? ' · ' ~ cmd.lieuRetrait.nom }}</span>
                     </td>
                     <td class="py-3.5 px-3 hidden xl:table-cell whitespace-nowrap">
                         <a href="tel:{{ cmd.telephone }}" class="text-sm text-blue-500 hover:text-blue-700">{{ cmd.telephone }}</a>
@@ -287,11 +326,12 @@ function renderPaginationInfo(start, end, total) {
     const info = document.getElementById('paginationInfo');
     if (total === 0) {
         const q = document.getElementById('searchCommandes').value.trim();
-        info.innerHTML = q && allEntries.length
-            ? `Aucune commande ne correspond à « ${q.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))} ». <button type="button" onclick="effacerRecherche()" class="ml-2 text-blue-600 font-medium hover:underline">Effacer la recherche</button>`
-            : '';
+        const echappe = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        if (!allEntries.length) info.innerHTML = '';
+        else if (q) info.innerHTML = `Aucune commande ne correspond à « ${echappe(q)} »${filtresActifs() ? ' avec ces filtres' : ''}. <button type="button" onclick="effacerRecherche()" class="ml-2 text-blue-600 font-medium hover:underline">Effacer la recherche</button>`;
+        else info.innerHTML = 'Aucune commande avec ces filtres. <button type="button" onclick="reinitialiserFiltres()" class="ml-2 text-blue-600 font-medium hover:underline">Tout afficher</button>';
     } else {
-        info.textContent = `Affichage de ${start + 1} à ${end} sur ${total} commande${total > 1 ? 's' : ''}`;
+        info.textContent = `Affichage de ${start + 1} à ${end} sur ${total} commande${total > 1 ? 's' : ''}` + (total < allEntries.length ? ` (${allEntries.length} au total)` : '');
     }
 }
 
@@ -312,7 +352,7 @@ function renderPaginationNav() {
     prev.className = `${btnClass} ${currentPage === 1 ? disabledClass : normalClass}`;
     prev.innerHTML = '<i class="fas fa-chevron-left text-[10px]"></i>';
     prev.disabled = currentPage === 1;
-    prev.onclick = () => { if (currentPage > 1) { currentPage--; applyPagination(); } };
+    prev.onclick = () => { if (currentPage > 1) { currentPage--; appliquerFiltres(true); } };
     nav.appendChild(prev);
 
     // Pages
@@ -351,7 +391,7 @@ function renderPaginationNav() {
     next.className = `${btnClass} ${currentPage === totalPages ? disabledClass : normalClass}`;
     next.innerHTML = '<i class="fas fa-chevron-right text-[10px]"></i>';
     next.disabled = currentPage === totalPages;
-    next.onclick = () => { if (currentPage < totalPages) { currentPage++; applyPagination(); } };
+    next.onclick = () => { if (currentPage < totalPages) { currentPage++; appliquerFiltres(true); } };
     nav.appendChild(next);
 
     function createPageBtn(page) {
@@ -359,28 +399,45 @@ function renderPaginationNav() {
         btn.type = 'button';
         btn.className = `${btnClass} ${page === currentPage ? activeClass : normalClass}`;
         btn.textContent = page;
-        btn.onclick = () => { currentPage = page; applyPagination(); };
+        btn.onclick = () => { currentPage = page; appliquerFiltres(true); };
         return btn;
     }
 }
 
-// ===== SEARCH =====
-document.getElementById('searchCommandes').addEventListener('input', function() {
-    const q = sansAccents(this.value.toLowerCase().trim());
-    if (q === '') {
-        filtered = [...allEntries];
-    } else {
-        filtered = allEntries.filter(row => sansAccents(row.dataset.search).includes(q));
-    }
-    currentPage = 1;
+// ===== RECHERCHE ET FILTRES =====
+// Dans une même famille (dates, lieux), les puces s'additionnent ; les familles et les statuts se combinent.
+const CLE_FILTRES = 'filtresCommandes-{{ carte.id }}';
+const puces = [...document.querySelectorAll('#filtres .puce')];
+const actives = famille => puces.filter(p => p.dataset.filtre === famille && p.getAttribute('aria-pressed') === 'true').map(p => p.dataset.valeur);
+const filtresActifs = () => puces.some(p => p.getAttribute('aria-pressed') === 'true');
+
+function appliquerFiltres(garderPage) {
+    const q = sansAccents(document.getElementById('searchCommandes').value.toLowerCase().trim());
+    const dates = actives('date'), lieux = actives('lieu'), statuts = actives('statut');
+    filtered = allEntries.filter(row =>
+        (!q || sansAccents(row.dataset.search).includes(q))
+        && (!dates.length || dates.includes(row.dataset.date))
+        && (!lieux.length || lieux.includes(row.dataset.lieu))
+        && statuts.every(st => row.dataset[st] === '1'));
+    if (!garderPage) currentPage = 1;
+    document.getElementById('btnReinitFiltres')?.classList.toggle('hidden', !filtresActifs());
+    sessionStorage.setItem(CLE_FILTRES, JSON.stringify({ q: document.getElementById('searchCommandes').value, puces: puces.filter(p => p.getAttribute('aria-pressed') === 'true').map(p => p.dataset.filtre + ':' + p.dataset.valeur), perPage, page: currentPage }));
     applyPagination();
-});
+}
+puces.forEach(p => p.addEventListener('click', () => {
+    p.setAttribute('aria-pressed', p.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    appliquerFiltres();
+}));
+function reinitialiserFiltres() {
+    puces.forEach(p => p.setAttribute('aria-pressed', 'false'));
+    appliquerFiltres();
+}
+document.getElementById('searchCommandes').addEventListener('input', () => appliquerFiltres());
 
 // ===== PER PAGE =====
 document.getElementById('perPage').addEventListener('change', function() {
     perPage = parseInt(this.value);
-    currentPage = 1;
-    applyPagination();
+    appliquerFiltres();
 });
 
 // ===== EXPAND/COLLAPSE =====
@@ -446,6 +503,7 @@ document.querySelectorAll('.production-badge').forEach(btn => {
         const total = badges.length, done = [...badges].filter(b => b.dataset.fait === '1').length;
         const prod = cmdRow.querySelector('[id^="prod-"]');
         if (prod) prod.innerHTML = badgeProduction(done, total);
+        cmdRow.dataset.pasprete = done === total ? '0' : '1';
     });
 });
 
@@ -494,6 +552,8 @@ document.querySelectorAll('.poids-input').forEach(input => {
             if (etat) etat.innerHTML = poids > 0 ? '<span class="text-green-600"><i class="fas fa-check text-[10px]"></i> pesé, enregistré</span>' : '<span class="text-gray-500">poids effacé</span>';
             const resteCell = cmdRow.querySelector('[id^="reste-"]');
             if (resteCell) resteCell.innerHTML = badgeReste(data.reste, data.nbAPeser);
+            cmdRow.dataset.apeser = data.nbAPeser > 0 ? '1' : '0';
+            cmdRow.dataset.nonsolde = data.nbAPeser > 0 || data.reste > 0 ? '1' : '0';
             this.classList.add('border-green-400', 'bg-green-50');
             setTimeout(() => { this.classList.remove('border-green-400', 'bg-green-50'); this.classList.add('border-amber-300', 'bg-amber-50'); }, 800);
         } catch(e) {
@@ -506,7 +566,17 @@ document.querySelectorAll('.poids-input').forEach(input => {
     });
 });
 
-// Initialiser la pagination
-applyPagination();
+// Initialiser : reprendre la recherche, les filtres et la page de la session (retour depuis une fiche)
+try {
+    const f = JSON.parse(sessionStorage.getItem(CLE_FILTRES) || 'null');
+    if (f) {
+        document.getElementById('searchCommandes').value = f.q || '';
+        puces.forEach(p => p.setAttribute('aria-pressed', (f.puces || []).includes(p.dataset.filtre + ':' + p.dataset.valeur) ? 'true' : 'false'));
+        if (f.perPage) { perPage = f.perPage; document.getElementById('perPage').value = String(f.perPage); }
+        currentPage = f.page || 1;
+    }
+} catch (e) {}
+appliquerFiltres(true);
+if (currentPage > Math.max(1, Math.ceil(filtered.length / perPage))) { currentPage = 1; applyPagination(); }
 </script>
 {% endblock %}
