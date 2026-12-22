@@ -59,6 +59,15 @@ class LieuRetraitController extends AbstractController
             $lieu->setNom($nom);
         }
         $lieu->setActif($request->request->getBoolean('actif'));
+
+        // Un seul lieu par défaut, et forcément actif
+        $parDefaut = $lieu->isActif() && $request->request->getBoolean('par_defaut');
+        if ($parDefaut) {
+            foreach ($repo->findAll() as $autre) {
+                $autre->setParDefaut(false);
+            }
+        }
+        $lieu->setParDefaut($parDefaut);
         $em->flush();
 
         $this->addFlash('success', sprintf('Lieu "%s" modifié.', $lieu->getNom()));
