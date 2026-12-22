@@ -12,6 +12,17 @@
     </a>
 {% endblock %}
 
+{# Reste à payer : « à peser » tant qu'un produit à peser n'a pas de poids (le total est alors provisoire) #}
+{% macro badgeReste(reste, nbAPeser) %}
+    {% if nbAPeser > 0 %}
+        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-600" title="Total provisoire : {{ nbAPeser }} produit{{ nbAPeser > 1 ? 's' }} à peser">{% if reste > 0 %}{{ reste|number_format(2, ',', ' ') }} € + {% endif %}à peser</span>
+    {% elseif reste > 0 %}
+        <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600">{{ reste|number_format(2, ',', ' ') }} €</span>
+    {% else %}
+        <span class="inline-flex items-center rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-600">Soldé</span>
+    {% endif %}
+{% endmacro %}
+
 {% block body %}
 {% set totalCA = 0 %}{% set totalAcomptes = 0 %}
 {% for cmd in commandes %}{% set totalCA = totalCA + cmd.total %}{% set totalAcomptes = totalAcomptes + cmd.acompte %}{% endfor %}
@@ -124,12 +135,8 @@
                     <td class="py-3.5 px-3 text-right hidden lg:table-cell">
                         <span class="text-sm text-gray-500">{{ cmd.acompte|number_format(2, ',', ' ') }} €</span>
                     </td>
-                    <td class="py-3.5 px-3 text-right">
-                        {% if cmd.reste > 0 %}
-                            <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600">{{ cmd.reste|number_format(2, ',', ' ') }} €</span>
-                        {% else %}
-                            <span class="inline-flex items-center rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-600">Soldé</span>
-                        {% endif %}
+                    <td class="py-3.5 px-3 text-right" id="reste-{{ cmd.id }}">
+                        {{ _self.badgeReste(cmd.reste, cmd.nbAPeser) }}
                     </td>
                     <td class="py-3.5 px-3 hidden lg:table-cell">
                         {% if cmd.dateRetrait %}
@@ -375,11 +382,10 @@ document.querySelectorAll('.cmd-row').forEach(row => {
         const detail = getDetailRow(this);
         if (!detail) return;
         const icon = this.querySelector('.chevron-icon');
-        const open = detail.style.display === 'none' || !detail.style.display;
+        // Le détail est masqué par display:none ; affiché, il vaut '' (d'où l'ancien bug : on ne pouvait plus replier)
+        const open = detail.style.display === 'none';
         detail.style.display = open ? '' : 'none';
         icon.classList.toggle('open', open);
-        // Si on ferme, s'assurer que display est bien 'none'
-        if (!open) detail.style.display = 'none';
     });
 });
 
@@ -415,8 +421,14 @@ document.querySelectorAll('.production-badge').forEach(btn => {
     btn.addEventListener('click', async function(e) {
         e.stopPropagation();
         const id = this.dataset.ligneId, fait = this.dataset.fait === '1';
-        const resp = await fetch(`/api/production/${id}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({produitFait:!fait}) });
-        if (!resp.ok) return;
+        let resp;
+        try {
+            resp = await fetch(`/api/production/${id}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({produitFait:!fait}) });
+        } catch (err) { resp = null; }
+        if (!resp || !resp.ok) {
+            alert("L'état « Fait » n'a pas pu être enregistré (connexion perdue, ou commande modifiée entre-temps). Rechargez la page puis recommencez.");
+            return;
+        }
         this.dataset.fait = fait ? '0' : '1';
         if (fait) { this.classList.remove('bg-green-500','text-white'); this.classList.add('bg-gray-100','text-gray-400'); }
         else { this.classList.remove('bg-gray-100','text-gray-400'); this.classList.add('bg-green-500','text-white'); }
@@ -432,6 +444,14 @@ document.querySelectorAll('.production-badge').forEach(btn => {
         else { badge.className='inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500'; badge.textContent=total; }
     });
 });
+
+// Même rendu que la macro Twig badgeReste
+function badgeReste(reste, nbAPeser) {
+    const eur = v => v.toFixed(2).replace('.', ',') + ' €';
+    if (nbAPeser > 0) return `<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-600" title="Total provisoire : ${nbAPeser} produit${nbAPeser > 1 ? 's' : ''} à peser">${reste > 0 ? eur(reste) + ' + ' : ''}à peser</span>`;
+    if (reste > 0) return `<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600">${eur(reste)}</span>`;
+    return '<span class="inline-flex items-center rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-600">Soldé</span>';
+}
 
 // ===== POIDS (à peser) =====
 document.querySelectorAll('.poids-input').forEach(input => {
@@ -451,16 +471,22 @@ document.querySelectorAll('.poids-input').forEach(input => {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ poids })
             });
-            if (resp.ok) {
-                const data = await resp.json();
-                const detailRow = this.closest('.detail-row');
-                const cmdRow = detailRow.previousElementSibling;
-                const totalCell = cmdRow.querySelector('td:nth-child(5) span');
-                if (totalCell) totalCell.textContent = data.total.toFixed(2).replace('.', ',') + ' €';
-                this.classList.add('border-green-400', 'bg-green-50');
-                setTimeout(() => { this.classList.remove('border-green-400', 'bg-green-50'); this.classList.add('border-amber-300', 'bg-amber-50'); }, 800);
-            }
-        } catch(e) { console.error(e); }
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            const detailRow = this.closest('.detail-row');
+            const cmdRow = detailRow.previousElementSibling;
+            const totalCell = cmdRow.querySelector('td:nth-child(5) span');
+            if (totalCell) totalCell.textContent = data.total.toFixed(2).replace('.', ',') + ' €';
+            const resteCell = cmdRow.querySelector('[id^="reste-"]');
+            if (resteCell) resteCell.innerHTML = badgeReste(data.reste, data.nbAPeser);
+            this.classList.add('border-green-400', 'bg-green-50');
+            setTimeout(() => { this.classList.remove('border-green-400', 'bg-green-50'); this.classList.add('border-amber-300', 'bg-amber-50'); }, 800);
+        } catch(e) {
+            console.error(e);
+            montantCell.innerHTML = '<span class="text-red-600 font-medium text-xs">Non enregistré</span>';
+            this.classList.add('border-red-400', 'bg-red-50');
+            alert("Le poids n'a pas pu être enregistré (connexion perdue, ou commande modifiée entre-temps). Rechargez la page puis ressaisissez-le.");
+        }
     });
 });
 

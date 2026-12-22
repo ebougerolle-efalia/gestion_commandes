@@ -43,7 +43,9 @@ if [ "$MODE" = "update" ] && [ -f "$DBPATH" ]; then
   BACKUPFILE="$BACKUPDIR/bougerolle-$(date +%Y%m%d-%H%M%S).db"
   cp "$DBPATH" "$BACKUPFILE"
   log "Base sauvegardée : $BACKUPFILE"
-  ls -t "$BACKUPDIR"/bougerolle-*.db 2>/dev/null | tail -n +11 | xargs -r rm -f
+  # Rotation : 10 dernières sauvegardes de déploiement seulement (bougerolle-AAAAMMJJ-…).
+  # Les sauvegardes manuelles (bougerolle-avant-….db) et quotidiennes (quotidien/) ne sont pas touchées.
+  ls -t "$BACKUPDIR"/bougerolle-[0-9]*.db 2>/dev/null | tail -n +11 | xargs -r rm -f
 fi
 
 echo "--- Git pull ------------------------------------------------------------------"
@@ -104,6 +106,19 @@ if id "$WEBUSER" >/dev/null 2>&1; then
   chown -R "$WEBUSER":"$WEBUSER" var 2>/dev/null || warn "Impossible de changer le propriétaire de var. Lancez avec sudo si nécessaire."
 fi
 chmod -R 775 var
+
+echo "--- Sauvegarde quotidienne -----------------------------------------------------"
+CRONFILE="/etc/cron.d/gestion-commandes-backup"
+if [ -w /etc/cron.d ]; then
+  CRONLINE="30 2 * * * root $APPDIR/backup.sh >> $APPDIR/var/log/backup.log 2>&1"
+  if [ "$(cat "$CRONFILE" 2>/dev/null)" != "$CRONLINE" ]; then
+    echo "$CRONLINE" > "$CRONFILE"
+    chmod 644 "$CRONFILE"
+    log "Sauvegarde quotidienne programmée à 2h30 (30 jours conservés)."
+  fi
+else
+  warn "Impossible d'écrire dans /etc/cron.d : sauvegarde quotidienne non programmée (lancez deploy.sh en root)."
+fi
 
 echo
 if [ "$MODE" = "install" ]; then

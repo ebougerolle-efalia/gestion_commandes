@@ -33,18 +33,25 @@ class CommandeRepository extends ServiceEntityRepository
     {
         $prefix = $carte->getPrefix();
 
-        $last = $this->createQueryBuilder('c')
+        // Plus grand numéro déjà attribué sur la carte (quel que soit le préfixe :
+        // une carte renommée garde ses anciens numéros), puis +1.
+        $numeros = $this->createQueryBuilder('c')
+            ->select('c.numero')
             ->where('c.carte = :carte')
             ->setParameter('carte', $carte)
-            ->orderBy('c.id', 'DESC')
-            ->setMaxResults(1)
             ->getQuery()
-            ->getOneOrNullResult();
+            ->getSingleColumnResult();
 
-        if ($last && preg_match('/-(\d+)$/', $last->getNumero(), $m)) {
-            $next = (int) $m[1] + 1;
-        } else {
-            $next = 1;
+        $next = 1;
+        foreach ($numeros as $numero) {
+            if (preg_match('/-(\d+)$/', (string) $numero, $m)) {
+                $next = max($next, (int) $m[1] + 1);
+            }
+        }
+
+        // Le numéro est unique dans toute la base : éviter une collision avec une autre carte de même préfixe
+        while ($this->findOneBy(['numero' => sprintf('%s-%03d', $prefix, $next)]) !== null) {
+            $next++;
         }
 
         return sprintf('%s-%03d', $prefix, $next);

@@ -91,6 +91,18 @@ class Commande
 
     public function getReste(): float { return $this->total - $this->acompte; }
 
+    /** Nombre de produits à peser dont le poids n'est pas encore saisi (total provisoire tant qu'il y en a) */
+    public function getNbAPeser(): int
+    {
+        $n = 0;
+        foreach ($this->lignes as $ligne) {
+            if ($ligne->isAPeser() && $ligne->getMontantPese() <= 0) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+
     public function getDateRetrait(): ?\DateTimeInterface { return $this->dateRetrait; }
     public function setDateRetrait(?\DateTimeInterface $v): self { $this->dateRetrait = $v; return $this; }
 

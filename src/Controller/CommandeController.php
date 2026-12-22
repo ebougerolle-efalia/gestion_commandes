@@ -151,35 +151,53 @@ class CommandeController extends AbstractController
         $lieuId = (int) $request->request->get('lieu_retrait_id', '');
         $commande->setLieuRetrait($lieuId ? $lieuRepo->find($lieuId) : null);
 
-        $dateRetrait = $request->request->get('date_retrait');
-        if ($dateRetrait) {
-            $commande->setDateRetrait(new \DateTime($dateRetrait));
-        }
+        // Date vide = pas de date (on peut effacer une date déjà saisie)
+        $dateRetrait = trim((string) $request->request->get('date_retrait', ''));
+        $date = $dateRetrait !== '' ? \DateTime::createFromFormat('!Y-m-d', $dateRetrait) : null;
+        $commande->setDateRetrait($date ?: null);
 
-        // Supprimer les anciennes lignes en modification
-        if (!$isNew) {
-            foreach ($commande->getLignes() as $l) {
-                $em->remove($l);
-            }
-            $commande->clearLignes();
+        // Lignes : on met à jour les lignes existantes (même id) au lieu de tout recréer,
+        // pour conserver l'état « Fait » du labo et les pesées faites depuis un autre écran.
+        $existantes = [];
+        foreach ($commande->getLignes() as $l) {
+            $existantes[$l->getId()] = $l;
         }
+        $conservees = [];
 
-        // Ajouter les nouvelles lignes depuis le JSON
-        $lignesJson = $request->request->get('lignes_json', '[]');
-        $lignesData = json_decode($lignesJson, true) ?: [];
+        $lignesData = json_decode((string) $request->request->get('lignes_json', '[]'), true) ?: [];
 
         foreach ($lignesData as $ld) {
-            $ligne = new LigneCommande();
+            $id = (int) ($ld['id'] ?? 0);
+            $ligne = $existantes[$id] ?? null;
+            if ($ligne !== null && !isset($conservees[$id])) {
+                $conservees[$id] = true;
+            } else {
+                $ligne = new LigneCommande();
+                $commande->addLigne($ligne);
+            }
+
             $ligne->setProduitCode($ld['produitCode'] ?? '');
             $ligne->setProduitNom($ld['produitNom'] ?? '');
-            $ligne->setQuantite((float) ($ld['quantite'] ?? 1));
             $ligne->setPrixUnitaire((float) ($ld['prixUnitaire'] ?? 0));
             $ligne->setUnite($ld['unite'] ?? 'pièce');
             $ligne->setAPeser(!empty($ld['aPeser']));
-            $ligne->setMontantPese((float) ($ld['montantPese'] ?? 0));
             $ligne->setNombreParts((float) ($ld['nombreParts'] ?? 0));
             $ligne->setCommentaire($ld['commentaire'] ?? null);
-            $commande->addLigne($ligne);
+
+            $quantite = (float) ($ld['quantite'] ?? 1);
+            $poidsModifie = !isset($ld['quantiteInitiale']) || abs($quantite - (float) $ld['quantiteInitiale']) > 0.0001;
+            if (!$ligne->isAPeser() || $ligne->getId() === null || $poidsModifie) {
+                $ligne->setQuantite($quantite);
+                $ligne->setMontantPese((float) ($ld['montantPese'] ?? 0));
+            }
+            // Sinon (produit à peser dont le poids n'a pas été touché dans le formulaire) :
+            // on garde le poids et le montant en base, éventuellement pesés entre-temps.
+        }
+
+        foreach ($existantes as $id => $l) {
+            if (!isset($conservees[$id])) {
+                $commande->removeLigne($l);
+            }
         }
 
         $commande->recalculerTotal();
@@ -378,6 +396,8 @@ class CommandeController extends AbstractController
             'poids' => $poids,
             'montant' => $ligne->getMontantPese(),
             'total' => $commande->getTotal(),
+            'reste' => $commande->getReste(),
+            'nbAPeser' => $commande->getNbAPeser(),
         ]);
     }
 }
