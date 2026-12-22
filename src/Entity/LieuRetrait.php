@@ -25,6 +25,10 @@ class LieuRetrait
     #[ORM\Column(type: 'boolean', options: ['default' => true])]
     private bool $actif = true;
 
+    /** Lieu présélectionné à la saisie d'une nouvelle commande (un seul à la fois) */
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $parDefaut = false;
+
     public function getId(): ?int { return $this->id; }
     public function getNom(): string { return $this->nom; }
     public function setNom(string $nom): self { $this->nom = $nom; return $this; }
@@ -32,6 +36,8 @@ class LieuRetrait
     public function setOrdre(int $ordre): self { $this->ordre = $ordre; return $this; }
     public function isActif(): bool { return $this->actif; }
     public function setActif(bool $v): self { $this->actif = $v; return $this; }
+    public function isParDefaut(): bool { return $this->parDefaut; }
+    public function setParDefaut(bool $v): self { $this->parDefaut = $v; return $this; }
 
     public function __toString(): string { return $this->nom; }
 }

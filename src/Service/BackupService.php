@@ -61,8 +61,8 @@ class BackupService
             // Restaurer les lieux de retrait (absents des anciennes sauvegardes)
             foreach ($data['lieux_retrait'] ?? [] as $lr) {
                 $this->conn->executeStatement(
-                    'INSERT INTO lieux_retrait (id, nom, ordre, actif) VALUES (?, ?, ?, ?)',
-                    [$lr['id'], $lr['nom'], $lr['ordre'] ?? 0, $lr['actif'] ?? 1]
+                    'INSERT INTO lieux_retrait (id, nom, ordre, actif, par_defaut) VALUES (?, ?, ?, ?, ?)',
+                    [$lr['id'], $lr['nom'], $lr['ordre'] ?? 0, $lr['actif'] ?? 1, $lr['par_defaut'] ?? 0]
                 );
             }
 
