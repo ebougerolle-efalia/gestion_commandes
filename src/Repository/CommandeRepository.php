@@ -79,15 +79,25 @@ class CommandeRepository extends ServiceEntityRepository
             [$carte->getId()]
         )->fetchAssociative();
 
-        // Produits à peser : décompte en parts commandées ; sinon en quantité/unité.
+        // Produits à peser : décompte en poids demandé (kg) s'ils sont commandés au poids,
+        // sinon en parts commandées ; autres produits : en quantité/unité.
         $decompte = $conn->executeQuery(
             "SELECT lc.produit_nom,
-                    SUM(CASE WHEN lc.a_peser = 1 THEN lc.nombre_parts ELSE lc.quantite END) as quantite,
-                    CASE WHEN lc.a_peser = 1 THEN 'parts' ELSE lc.unite END as unite
+                    ROUND(SUM(CASE
+                        WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 THEN lc.poids_commande / 1000.0
+                        WHEN lc.a_peser = 1 THEN lc.nombre_parts
+                        ELSE lc.quantite END), 3) as quantite,
+                    CASE
+                        WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 THEN 'kg'
+                        WHEN lc.a_peser = 1 THEN 'parts'
+                        ELSE lc.unite END as unite
              FROM lignes_commande lc
              JOIN commandes c ON lc.commande_id = c.id
              WHERE c.carte_id = ?
-             GROUP BY lc.produit_code, lc.produit_nom, (CASE WHEN lc.a_peser = 1 THEN 'parts' ELSE lc.unite END)
+             GROUP BY lc.produit_code, lc.produit_nom, (CASE
+                        WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 THEN 'kg'
+                        WHEN lc.a_peser = 1 THEN 'parts'
+                        ELSE lc.unite END)
              ORDER BY quantite DESC",
             [$carte->getId()]
         )->fetchAllAssociative();

@@ -79,11 +79,11 @@ class BackupService
             // Restaurer les produits
             foreach ($data['produits'] as $p) {
                 $this->conn->executeStatement(
-                    'INSERT INTO produits (id, code, nom, prix, unite, categorie_id, actif, a_peser, carte_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO produits (id, code, nom, prix, unite, categorie_id, actif, a_peser, commande_au_poids, carte_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         $p['id'], $p['code'], $p['nom'], $p['prix'],
                         $p['unite'] ?? 'pièce', $p['categorie_id'] ?? null,
-                        $p['actif'] ?? 1, $p['a_peser'] ?? 0, $p['carte_id'] ?? 1,
+                        $p['actif'] ?? 1, $p['a_peser'] ?? 0, $p['commande_au_poids'] ?? 0, $p['carte_id'] ?? 1,
                     ]
                 );
             }
@@ -103,11 +103,12 @@ class BackupService
 
                 foreach ($cmd['lignes'] ?? [] as $l) {
                     $this->conn->executeStatement(
-                        'INSERT INTO lignes_commande (id, commande_id, produit_code, produit_nom, quantite, prix_unitaire, unite, a_peser, montant_pese, nombre_parts, commentaire, produit_fait) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        'INSERT INTO lignes_commande (id, commande_id, produit_code, produit_nom, quantite, prix_unitaire, unite, a_peser, montant_pese, nombre_parts, commande_au_poids, poids_commande, commentaire, produit_fait) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [
                             $l['id'], $l['commande_id'], $l['produit_code'], $l['produit_nom'],
                             $l['quantite'], $l['prix_unitaire'], $l['unite'] ?? 'pièce',
                             $l['a_peser'] ?? 0, $l['montant_pese'] ?? 0, $l['nombre_parts'] ?? 0,
+                            $l['commande_au_poids'] ?? 0, $l['poids_commande'] ?? 0,
                             $l['commentaire'] ?? null, $l['produit_fait'] ?? 0,
                         ]
                     );

@@ -35,7 +35,7 @@ class ProduitRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('p')
             ->leftJoin('p.categorie', 'c')
-            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'c.nom AS categorie')
+            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'p.commandeAuPoids', 'c.nom AS categorie')
             ->where('p.carte = :carte')
             ->andWhere('p.actif = true')
             ->andWhere('p.nom LIKE :q')

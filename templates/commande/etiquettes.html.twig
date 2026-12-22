@@ -105,6 +105,8 @@
                 produit: ligne.produitNom,
                 quantite: ligne.quantite,
                 nombreParts: ligne.nombreParts,
+                commandeAuPoids: ligne.commandeAuPoids,
+                poidsCommande: ligne.poidsCommande,
                 unite: ligne.unite,
                 aPeser: ligne.aPeser,
                 commentaire: ligne.commentaire,
@@ -126,7 +128,9 @@
                 <span class="produit">{{ etiq.produit }}{{ etiq.aPeser ? ' ⚖️' : '' }}</span>
                 <span class="qte">
                     {% if etiq.aPeser %}
-                        {% if etiq.nombreParts > 0 %}{{ etiq.nombreParts }} part{{ etiq.nombreParts > 1 ? 's' : '' }}{% else %}⚖️{% endif %}
+                        {% if etiq.commandeAuPoids and etiq.poidsCommande > 0 %}{{ etiq.poidsCommande|number_format(0, ',', ' ') }} g
+                        {% elseif not etiq.commandeAuPoids and etiq.nombreParts > 0 %}{{ etiq.nombreParts }} part{{ etiq.nombreParts > 1 ? 's' : '' }}
+                        {% else %}⚖️{% endif %}
                     {% elseif etiq.unite == 'kg' or etiq.unite == 'g' %}
                         {{ etiq.quantite }} {{ etiq.unite }}
                     {% else %}

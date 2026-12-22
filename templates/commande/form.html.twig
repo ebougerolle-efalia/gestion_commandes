@@ -31,7 +31,10 @@
                         <input type="text" id="searchProduit" placeholder="Tapez le nom…" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400">
                         <div id="autocompleteResults" class="absolute z-50 left-0 right-0 mt-1 bg-white rounded-xl border border-gray-200 shadow-lg max-h-64 overflow-y-auto" style="display:none"></div>
                     </div>
-                    <input type="number" id="searchQte" value="1" min="0.5" step="0.5" class="w-20 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-center outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" id="searchQte" value="1" min="0.5" step="0.5" class="w-20 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-center outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                        <span id="searchQteUnite" class="text-xs text-gray-400" style="display:none"></span>
+                    </div>
                     <button type="button" id="btnAjouterProduit" disabled class="rounded-lg bg-green-500 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-medium text-white transition-colors"><i class="fas fa-plus mr-1 text-[11px]"></i> Ajouter</button>
                 </div>
             </div>
@@ -91,6 +94,8 @@ lignes = [
         prixUnitaire: {{ l.prixUnitaire }},
         quantite: {{ l.quantite }},
         nombreParts: {{ l.nombreParts }},
+        commandeAuPoids: {{ l.commandeAuPoids ? 'true' : 'false' }},
+        poidsCommande: {{ l.poidsCommande }},
         unite: {{ l.unite|json_encode|raw }},
         aPeser: {{ l.aPeser ? 'true' : 'false' }},
         montantPese: {{ l.montantPese }},
@@ -131,17 +136,30 @@ si.addEventListener('input', function() {
                     document.getElementById('btnAjouterProduit').disabled = false;
                     // Adapter le label du champ quantité
                     const qteInput = document.getElementById('searchQte');
-                    if (pr.aPeser) {
-                        // Produit à peser : on saisit le nombre de parts (le poids sera saisi plus tard, à la pesée)
+                    const qteUnite = document.getElementById('searchQteUnite');
+                    if (pr.aPeser && pr.commandeAuPoids) {
+                        // Produit à peser commandé au poids : on saisit le poids demandé en grammes
+                        // (le poids réel sera saisi plus tard, à la pesée)
+                        qteInput.placeholder = 'g';
+                        qteInput.value = '';
+                        qteInput.step = '50';
+                        qteInput.min = '0';
+                        qteUnite.textContent = 'g';
+                        qteUnite.style.display = '';
+                    } else if (pr.aPeser) {
+                        // Produit à peser commandé en parts (le poids sera saisi plus tard, à la pesée)
                         qteInput.placeholder = 'parts';
                         qteInput.value = '1';
                         qteInput.step = '1';
                         qteInput.min = '0';
+                        qteUnite.textContent = 'parts';
+                        qteUnite.style.display = '';
                     } else {
                         qteInput.placeholder = '';
                         qteInput.value = '1';
                         qteInput.step = '0.5';
                         qteInput.min = '0.5';
+                        qteUnite.style.display = 'none';
                     }
                 };
                 rd.appendChild(d);
@@ -164,12 +182,15 @@ document.getElementById('btnAjouterProduit').addEventListener('click', () => {
     if (selectedProduit.aPeser) {
         // Produit à peser : on enregistre le nombre de parts. Le poids (quantite) sera saisi
         // plus tard à la pesée, depuis la liste des commandes.
+        const auPoids = !!selectedProduit.commandeAuPoids;
         lignes.push({
             produitCode: selectedProduit.code,
             produitNom: selectedProduit.nom,
             prixUnitaire: parseFloat(selectedProduit.prix),
-            quantite: 0,           // = poids en kg, saisi plus tard
-            nombreParts: qte,      // = nombre de parts commandées (0 = vendu au poids seul)
+            quantite: 0,                       // = poids pesé en kg, saisi plus tard
+            nombreParts: auPoids ? 0 : qte,    // commandé en parts : nombre de parts
+            commandeAuPoids: auPoids,
+            poidsCommande: auPoids ? qte : 0,  // commandé au poids : poids demandé en grammes
             unite: 'kg',
             aPeser: true,
             montantPese: 0,
@@ -187,6 +208,8 @@ document.getElementById('btnAjouterProduit').addEventListener('click', () => {
                 prixUnitaire: parseFloat(selectedProduit.prix),
                 quantite: qte || 1,
                 nombreParts: 0,
+                commandeAuPoids: false,
+                poidsCommande: 0,
                 unite: selectedProduit.unite || 'pièce',
                 aPeser: false,
                 montantPese: 0,
@@ -201,6 +224,7 @@ document.getElementById('btnAjouterProduit').addEventListener('click', () => {
     document.getElementById('searchQte').step = '0.5';
     document.getElementById('searchQte').min = '0.5';
     document.getElementById('searchQte').placeholder = '';
+    document.getElementById('searchQteUnite').style.display = 'none';
     document.getElementById('btnAjouterProduit').disabled = true;
     renderLignes();
     si.focus();
@@ -255,10 +279,15 @@ function renderLignes() {
                 </td>
                 <td class="py-3 px-3 text-center">
                     <div class="flex items-center justify-center gap-1">
-                        <input type="number" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
-                               value="${l.nombreParts || ''}" min="0" step="1" placeholder="0"
-                               onchange="updateParts(${i}, this.value)">
-                        <span class="text-xs text-gray-400">parts</span>
+                        ${l.commandeAuPoids
+                            ? `<input type="number" class="w-20 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
+                                      value="${l.poidsCommande || ''}" min="0" step="50" placeholder="0"
+                                      onchange="updatePoidsCommande(${i}, this.value)">
+                               <span class="text-xs text-gray-400">g</span>`
+                            : `<input type="number" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
+                                      value="${l.nombreParts || ''}" min="0" step="1" placeholder="0"
+                                      onchange="updateParts(${i}, this.value)">
+                               <span class="text-xs text-gray-400">parts</span>`}
                     </div>
                     ${poidsInfo}
                 </td>
@@ -325,6 +354,12 @@ function updateParts(i, v) {
     renderLignes();
 }
 
+function updatePoidsCommande(i, v) {
+    // Poids demandé en grammes (produit commandé au poids) : informatif, n'affecte pas le montant.
+    lignes[i].poidsCommande = parseFloat(v) || 0;
+    renderLignes();
+}
+
 function removeLigne(i) {
     lignes.splice(i, 1);
     renderLignes();
@@ -341,7 +376,9 @@ function updateRecap(total) {
     let html = '<div class="space-y-2 mb-4">';
     lignes.forEach(l => {
         if (l.aPeser) {
-            const partsLabel = l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : '';
+            const partsLabel = l.commandeAuPoids
+                ? (l.poidsCommande > 0 ? `${l.poidsCommande} g · ` : '')
+                : (l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : '');
             if (l.quantite > 0) {
                 html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${partsLabel}${l.produitNom} <span class="text-gray-400">(${l.quantite} kg)</span></span><span class="font-medium text-gray-800">${l.montantPese.toFixed(2)} €</span></div>`;
             } else {

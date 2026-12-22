@@ -42,6 +42,10 @@ class Produit
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $aPeser = false;
 
+    /** Produit à peser commandé au poids (en grammes) plutôt qu'en parts */
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $commandeAuPoids = false;
+
     #[ORM\Column(type: 'boolean', options: ['default' => true])]
     private bool $actif = true;
 
@@ -64,6 +68,8 @@ class Produit
     public function setUnite(string $unite): self { $this->unite = $unite; return $this; }
     public function isAPeser(): bool { return $this->aPeser; }
     public function setAPeser(bool $v): self { $this->aPeser = $v; return $this; }
+    public function isCommandeAuPoids(): bool { return $this->commandeAuPoids; }
+    public function setCommandeAuPoids(bool $v): self { $this->commandeAuPoids = $v; return $this; }
     public function isActif(): bool { return $this->actif; }
     public function setActif(bool $v): self { $this->actif = $v; return $this; }
     public function getCategorie(): ?Categorie { return $this->categorie; }

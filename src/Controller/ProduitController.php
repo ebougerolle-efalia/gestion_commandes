@@ -52,6 +52,7 @@ class ProduitController extends AbstractController
         $produit->setPrix((float) $request->request->get('prix', 0));
         $produit->setUnite($request->request->get('unite', 'pièce'));
         $produit->setAPeser($request->request->getBoolean('a_peser'));
+        $produit->setCommandeAuPoids($produit->isAPeser() && $request->request->getBoolean('commande_au_poids'));
         $produit->setCarte($carte);
         $produit->generateCode();
 
@@ -84,6 +85,7 @@ class ProduitController extends AbstractController
         $produit->setPrix((float) $request->request->get('prix', $produit->getPrix()));
         $produit->setUnite($request->request->get('unite', $produit->getUnite()));
         $produit->setAPeser($request->request->getBoolean('a_peser'));
+        $produit->setCommandeAuPoids($produit->isAPeser() && $request->request->getBoolean('commande_au_poids'));
         $produit->setActif($request->request->getBoolean('actif', true));
 
         $catId = $request->request->get('categorie_id');
