@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Lieux de retrait{% endblock %}
 {% block page_title %}Lieux de retrait <span class="ml-2 text-sm font-normal text-gray-400">({{ lieux|length }})</span>{% endblock %}
-{% block page_actions %}<button onclick="showModal('addModal')" class="inline-flex items-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors"><i class="fas fa-plus text-[11px]"></i> Ajouter</button>{% endblock %}
+{% block page_actions %}<button onclick="showModal('addModal')" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Ajouter</button>{% endblock %}
 
 {% block body %}
 <div class="max-w-2xl">
@@ -37,7 +37,7 @@
     <div class="p-6 space-y-4">
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom *</label><input type="text" name="nom" required maxlength="100" placeholder="ex. Marché Beaune" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"></div>
     </div>
-    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('addModal')" class="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Annuler</button><button type="submit" class="rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-2 text-sm font-medium text-white">Ajouter</button></div>
+    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('addModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
 </form></div>
 
 {# Edit Modal #}
@@ -49,7 +49,7 @@
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="actif" value="1" id="editActif" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Actif (proposé à la saisie)</span></label>
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="par_defaut" value="1" id="editParDefaut" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Lieu par défaut (présélectionné pour une nouvelle commande)</span></label>
     </div>
-    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('editModal')" class="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Annuler</button><button type="submit" class="rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-2 text-sm font-medium text-white">Enregistrer</button></div>
+    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('editModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
 </form></div>
 {% endblock %}
 

@@ -1,9 +1,8 @@
 {% extends 'base.html.twig' %}
 {% block title %}Utilisateurs{% endblock %}
 {% block page_title %}Utilisateurs{% endblock %}
-{% block page_subtitle %}Administration{% endblock %}
 {% block page_actions %}
-<button onclick="document.getElementById('addModal').classList.remove('hidden');document.getElementById('addModal').classList.add('flex')" class="inline-flex items-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors">
+<button onclick="document.getElementById('addModal').classList.remove('hidden');document.getElementById('addModal').classList.add('flex')" class="btn btn-primary">
     <i class="fas fa-plus text-[11px]"></i> Ajouter
 </button>
 {% endblock %}
@@ -28,7 +27,7 @@
                     {% if u.id == app.user.id %}<span class="ml-1 text-[10px] text-blue-500">(vous)</span>{% endif %}
                 </td>
                 <td class="py-3 px-3 text-center">
-                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium {{ u.role == 'admin' ? 'bg-purple-50 text-purple-600' : 'bg-gray-100 text-gray-500' }}">{{ u.role }}</span>
+                    <span class="badge {{ u.role == 'admin' ? 'badge-info' : 'badge-neutre' }}">{{ u.role == 'admin' ? 'Administrateur' : 'Utilisateur' }}</span>
                 </td>
                 <td class="py-3 px-3 text-center">
                     {% if u.active %}
@@ -41,7 +40,7 @@
                 <td class="py-3 px-5 text-center">
                     <div class="inline-flex items-center gap-1">
                         {# Edit modal trigger #}
-                        <button onclick="openEdit({{ u.id }}, '{{ u.username }}', '{{ u.role }}', {{ u.active ? 'true' : 'false' }})"
+                        <button onclick="openEdit({{ u.id }}, {{ u.username|json_encode }}, {{ u.role|json_encode }}, {{ u.active ? 'true' : 'false' }})"
                             class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors" title="Modifier">
                             <i class="fas fa-pencil-alt text-xs"></i>
                         </button>
@@ -84,8 +83,8 @@
         </div>
     </div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
-        <button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Annuler</button>
-        <button type="submit" class="rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-2 text-sm font-medium text-white">Créer</button>
+        <button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="btn btn-secondary">Annuler</button>
+        <button type="submit" class="btn btn-primary">Créer</button>
     </div>
 </form>
 </div>
@@ -115,8 +114,8 @@
         </div>
     </div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
-        <button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Annuler</button>
-        <button type="submit" class="rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-2 text-sm font-medium text-white">Enregistrer</button>
+        <button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="btn btn-secondary">Annuler</button>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
     </div>
 </form>
 </div>
