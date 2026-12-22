@@ -48,6 +48,14 @@
                     {% endif %}
                 </select>
             </div>
+            <div class="pt-4 border-t border-gray-100">
+                <label for="filtreTri" class="block text-sm font-medium text-gray-600 mb-1.5"><i class="fas fa-arrow-down-short-wide mr-1.5 text-gray-400 text-xs"></i>Trier par</label>
+                <select name="tri" id="filtreTri" class="{{ selectClass }}">
+                    {% for code, libelle in tris %}
+                    <option value="{{ code }}" {{ criteres.tri == code ? 'selected' }}>{{ libelle }}</option>
+                    {% endfor %}
+                </select>
+            </div>
             <p class="text-[11px] text-gray-400">Entre parenthèses : nombre d'étiquettes de chaque choix, toutes autres options confondues.</p>
         </div>
 
@@ -57,7 +65,7 @@
                 {% if nbEtiquettes > 0 %}<span class="text-gray-400">· {{ (nbEtiquettes / 16)|round(0, 'ceil') }} page{{ nbEtiquettes > 16 ? 's' }}</span>{% else %}— aucune ne correspond{% endif %}
             </span>
             <div class="flex items-center gap-2">
-                {% if criteres.produit or criteres.date or criteres.lieu %}
+                {% if criteres.produit or criteres.date or criteres.lieu or criteres.tri != triDefaut %}
                 <a href="{{ path('app_commande_etiquettes', {carteId: carte.id}) }}" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50">Réinitialiser</a>
                 {% endif %}
                 {% if nbEtiquettes > 0 %}

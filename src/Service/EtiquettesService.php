@@ -10,26 +10,38 @@ use Symfony\Component\HttpFoundation\Request;
  * Sélection des étiquettes à imprimer (une étiquette par ligne de commande),
  * filtrées au choix par produit, date de retrait et lieu de retrait.
  * Chaque filtre est facultatif : vide = tous.
+ * Ordre d'impression au choix : par retrait ou par produit.
  */
 class EtiquettesService
 {
     /** Valeur de filtre pour « commandes sans date » / « sans lieu » */
     public const AUCUN = 'aucun';
 
-    /** @return array{produit: string, date: string, lieu: string} */
+    /** Tris proposés (le premier est celui par défaut) */
+    public const TRIS = [
+        'retrait' => 'Retrait : date, lieu puis n° de commande',
+        'produit' => 'Produit, puis date, lieu et n° de commande',
+    ];
+
+    private ?\Collator $collator = null;
+
+    /** @return array{produit: string, date: string, lieu: string, tri: string} */
     public function criteres(Request $request): array
     {
+        $tri = (string) $request->query->get('tri', '');
+
         return [
             'produit' => (string) $request->query->get('produit', ''),
             'date' => (string) $request->query->get('date', ''),
             'lieu' => (string) $request->query->get('lieu', ''),
+            'tri' => isset(self::TRIS[$tri]) ? $tri : array_key_first(self::TRIS),
         ];
     }
 
     /**
      * @param Commande[] $commandes
-     * @param array{produit: string, date: string, lieu: string} $criteres
-     * @return LigneCommande[] Lignes à imprimer, dans l'ordre des commandes
+     * @param array{produit: string, date: string, lieu: string, tri?: string} $criteres
+     * @return LigneCommande[] Lignes à imprimer, triées selon $criteres['tri']
      */
     public function filtrer(array $commandes, array $criteres): array
     {
@@ -44,7 +56,57 @@ class EtiquettesService
                 }
             }
         }
-        return $lignes;
+
+        return $this->trier($lignes, $criteres['tri'] ?? array_key_first(self::TRIS));
+    }
+
+    /**
+     * Tri des étiquettes. Les commandes sans date ou sans lieu passent en dernier ;
+     * dans une même commande, les produits gardent l'ordre de saisie.
+     *
+     * @param LigneCommande[] $lignes
+     * @return LigneCommande[]
+     */
+    private function trier(array $lignes, string $tri): array
+    {
+        $cles = [];
+        foreach ($lignes as $i => $ligne) {
+            $cmd = $ligne->getCommande();
+            $lieu = $cmd->getLieuRetrait();
+            $retrait = [
+                $cmd->getDateRetrait()?->format('Y-m-d') ?? '9999',
+                $lieu ? sprintf('%06d', $lieu->getOrdre()) . $lieu->getNom() : '~',
+                $cmd->getNumero(),
+            ];
+            $cles[$i] = $tri === 'produit'
+                ? [$ligne->getProduitNom(), $ligne->getProduitCode(), ...$retrait]
+                : $retrait;
+        }
+
+        uksort($lignes, function (int $a, int $b) use ($cles): int {
+            foreach ($cles[$a] as $k => $va) {
+                $c = $this->comparer($va, $cles[$b][$k]);
+                if ($c !== 0) {
+                    return $c;
+                }
+            }
+            return $a <=> $b; // ordre de saisie
+        });
+
+        return array_values($lignes);
+    }
+
+    /** Comparaison à la française (accents, majuscules, nombres dans les n°) */
+    private function comparer(string $a, string $b): int
+    {
+        if (!class_exists(\Collator::class)) {
+            return strnatcasecmp($a, $b);
+        }
+        if ($this->collator === null) {
+            $this->collator = new \Collator('fr_FR');
+            $this->collator->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
+        }
+        return (int) $this->collator->compare($a, $b);
     }
 
     /**
@@ -88,7 +150,7 @@ class EtiquettesService
             }
         }
 
-        uasort($produits, fn ($a, $b) => strcasecmp($a['nom'], $b['nom']));
+        uasort($produits, fn ($a, $b) => $this->comparer($a['nom'], $b['nom']));
         ksort($dates);
         uasort($lieux, fn ($a, $b) => [$a['ordre'], $a['nom']] <=> [$b['ordre'], $b['nom']]);
 
