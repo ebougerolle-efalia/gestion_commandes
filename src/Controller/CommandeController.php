@@ -8,6 +8,7 @@ use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LieuRetraitRepository;
+use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -259,19 +260,48 @@ class CommandeController extends AbstractController
             ->stream();
     }
 
-    /** PDF étiquettes 105x37mm */
+    /** Choix des étiquettes à imprimer : filtres facultatifs par produit, date et lieu de retrait */
     #[Route('/commandes/{carteId}/etiquettes', name: 'app_commande_etiquettes')]
-    public function etiquettes(int $carteId, CarteRepository $carteRepo, CommandeRepository $cmdRepo, GotenbergPdfInterface $gotenberg): Response
+    public function etiquettes(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, EtiquettesService $etiquettes): Response
     {
         $carte = $carteRepo->find($carteId);
         if (!$carte) {
             throw $this->createNotFoundException();
         }
 
+        $commandes = $cmdRepo->findByCarte($carte);
+        $criteres = $etiquettes->criteres($request);
+
+        return $this->render('commande/etiquettes_choix.html.twig', [
+            'carte' => $carte,
+            'cartes' => $carteRepo->findAllOrdered(),
+            'criteres' => $criteres,
+            'options' => $etiquettes->options($commandes),
+            'nbEtiquettes' => count($etiquettes->filtrer($commandes, $criteres)),
+            'aucun' => EtiquettesService::AUCUN,
+        ]);
+    }
+
+    /** PDF étiquettes 105x37mm, selon les filtres choisis */
+    #[Route('/commandes/{carteId}/etiquettes/pdf', name: 'app_commande_etiquettes_pdf')]
+    public function etiquettesPdf(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, EtiquettesService $etiquettes, GotenbergPdfInterface $gotenberg): Response
+    {
+        $carte = $carteRepo->find($carteId);
+        if (!$carte) {
+            throw $this->createNotFoundException();
+        }
+
+        $criteres = $etiquettes->criteres($request);
+        $lignes = $etiquettes->filtrer($cmdRepo->findByCarte($carte), $criteres);
+        if (count($lignes) === 0) {
+            $this->addFlash('warning', 'Aucune étiquette ne correspond à ces critères.');
+            return $this->redirectToRoute('app_commande_etiquettes', ['carteId' => $carte->getId()] + array_filter($criteres));
+        }
+
         return $gotenberg->html()
             ->content('commande/etiquettes.html.twig', [
                 'carte' => $carte,
-                'commandes' => $cmdRepo->findByCarte($carte),
+                'lignes' => $lignes,
             ])
             ->paperSize(8.27, 11.69)    // A4
             ->margins(0, 0, 0, 0)       // Pas de marge — la grille couvre toute la page

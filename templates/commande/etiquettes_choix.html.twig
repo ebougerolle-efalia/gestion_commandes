@@ -1,0 +1,83 @@
+{% extends 'base.html.twig' %}
+{% block title %}Étiquettes — {{ carte.nom }}{% endblock %}
+{% block page_title %}Étiquettes{% endblock %}
+
+{% set selectClass = 'w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 bg-white' %}
+
+{% block body %}
+<div class="max-w-xl">
+    <form method="get" action="{{ path('app_commande_etiquettes', {carteId: carte.id}) }}" id="filtresEtiquettes" class="rounded-2xl border border-gray-200 bg-white">
+        <div class="px-5 py-4 border-b border-gray-100">
+            <h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-filter mr-2 text-gray-400 text-sm"></i>Choisir les étiquettes à imprimer</h3>
+            <p class="text-xs text-gray-400 mt-1">Chaque critère est facultatif : laissez « Tous » pour ne pas filtrer.</p>
+        </div>
+
+        <div class="p-5 space-y-4">
+            <div>
+                <label for="filtreProduit" class="block text-sm font-medium text-gray-600 mb-1.5">Produit</label>
+                <select name="produit" id="filtreProduit" class="{{ selectClass }}">
+                    <option value="">Tous les produits</option>
+                    {% for code, p in options.produits %}
+                    <option value="{{ code }}" {{ criteres.produit == code ? 'selected' }}>{{ p.nom }} ({{ p.nb }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="filtreDate" class="block text-sm font-medium text-gray-600 mb-1.5">Date de retrait</label>
+                <select name="date" id="filtreDate" class="{{ selectClass }}">
+                    <option value="">Toutes les dates</option>
+                    {% for date, nb in options.dates %}
+                    <option value="{{ date }}" {{ criteres.date == date ? 'selected' }}>{{ date|date('d/m/Y') }} ({{ nb }})</option>
+                    {% endfor %}
+                    {% if options.sansDate > 0 %}
+                    <option value="{{ aucun }}" {{ criteres.date == aucun ? 'selected' }}>Sans date ({{ options.sansDate }})</option>
+                    {% endif %}
+                </select>
+            </div>
+
+            <div>
+                <label for="filtreLieu" class="block text-sm font-medium text-gray-600 mb-1.5">Lieu de retrait</label>
+                <select name="lieu" id="filtreLieu" class="{{ selectClass }}">
+                    <option value="">Tous les lieux</option>
+                    {% for id, l in options.lieux %}
+                    <option value="{{ id }}" {{ criteres.lieu == id ~ '' ? 'selected' }}>{{ l.nom }} ({{ l.nb }})</option>
+                    {% endfor %}
+                    {% if options.sansLieu > 0 %}
+                    <option value="{{ aucun }}" {{ criteres.lieu == aucun ? 'selected' }}>Sans lieu ({{ options.sansLieu }})</option>
+                    {% endif %}
+                </select>
+            </div>
+            <p class="text-[11px] text-gray-400">Entre parenthèses : nombre d'étiquettes de chaque choix, toutes autres options confondues.</p>
+        </div>
+
+        <div class="px-5 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
+            <span id="nbEtiquettes" class="text-sm {{ nbEtiquettes > 0 ? 'text-gray-700' : 'text-amber-600' }}">
+                <strong class="text-[#1c2434]">{{ nbEtiquettes }}</strong> étiquette{{ nbEtiquettes > 1 ? 's' }}
+                {% if nbEtiquettes > 0 %}<span class="text-gray-400">· {{ (nbEtiquettes / 16)|round(0, 'ceil') }} page{{ nbEtiquettes > 16 ? 's' }}</span>{% else %}— aucune ne correspond{% endif %}
+            </span>
+            <div class="flex items-center gap-2">
+                {% if criteres.produit or criteres.date or criteres.lieu %}
+                <a href="{{ path('app_commande_etiquettes', {carteId: carte.id}) }}" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50">Réinitialiser</a>
+                {% endif %}
+                {% if nbEtiquettes > 0 %}
+                <a href="{{ path('app_commande_etiquettes_pdf', {carteId: carte.id}|merge(criteres|filter(v => v != ''))) }}" target="_blank" id="btnImprimer"
+                   class="inline-flex items-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors">
+                    <i class="fas fa-print text-[11px]"></i> Imprimer
+                </a>
+                {% else %}
+                <span class="inline-flex items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-medium text-white opacity-40 cursor-not-allowed"><i class="fas fa-print text-[11px]"></i> Imprimer</span>
+                {% endif %}
+            </div>
+        </div>
+        <noscript><div class="px-5 pb-4"><button type="submit" class="text-sm text-blue-500">Appliquer les filtres</button></div></noscript>
+    </form>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+// Recalcule le nombre d'étiquettes dès qu'un filtre change
+document.querySelectorAll('#filtresEtiquettes select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+</script>
+{% endblock %}
