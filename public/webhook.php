@@ -12,9 +12,12 @@
  * 2. Configurer le secret dans .env.local :
  *    WEBHOOK_SECRET=mon-secret-tres-long
  *
- * 3. S'assurer que www-data peut exécuter deploy.sh :
- *    sudo visudo -f /etc/sudoers.d/gestion_commandes
- *    www-data ALL=(ALL) NOPASSWD: /var/www/gestion_commandes/deploy.sh
+ * 3. Autoriser www-data à lancer deploy.sh en root, sans argument :
+ *    sudo visudo -f /etc/sudoers.d/gestion-commandes
+ *    www-data ALL=(root) NOPASSWD: /chemin/vers/l/app/deploy.sh ""
+ *
+ * 4. Nginx doit exécuter ce fichier par PHP-FPM (pas seulement index.php) :
+ *    location = /webhook.php { include fastcgi_params; fastcgi_pass ...; }
  */
 
 // --- Configuration ---
@@ -69,14 +72,14 @@ if (!$payload) {
     respond(400, 'Empty payload', $logFile);
 }
 
-// Vérifier la signature GitHub (si un secret est configuré)
-if ($secret) {
-    $signature = $_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '';
-    $expected = 'sha256=' . hash_hmac('sha256', $payload, $secret);
-
-    if (!hash_equals($expected, $signature)) {
-        respond(403, 'Invalid signature', $logFile);
-    }
+// Vérifier la signature GitHub (secret obligatoire)
+if (!$secret) {
+    respond(500, 'WEBHOOK_SECRET non configuré', $logFile);
+}
+$signature = $_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '';
+$expected = 'sha256=' . hash_hmac('sha256', $payload, $secret);
+if (!hash_equals($expected, $signature)) {
+    respond(403, 'Invalid signature', $logFile);
 }
 
 // Décoder le JSON
@@ -95,10 +98,11 @@ if ($ref !== "refs/heads/$branch") {
 webhookLog("Push détecté sur $branch par " . ($data['pusher']['name'] ?? 'unknown'), $logFile);
 webhookLog("Commit: " . ($data['head_commit']['message'] ?? 'n/a'), $logFile);
 
-// Lancer le déploiement en arrière-plan
+// Lancer le déploiement en arrière-plan, en root via sudo (git, composer et
+// chown l'exigent). sudo -n échoue au lieu de demander un mot de passe.
 $cmd = sprintf(
-    'cd %s && bash deploy.sh >> %s 2>&1 &',
-    escapeshellarg($appDir),
+    'nohup sudo -n %s >> %s 2>&1 &',
+    escapeshellarg($deployScript),
     escapeshellarg($logFile)
 );
 

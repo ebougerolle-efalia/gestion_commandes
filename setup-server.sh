@@ -126,6 +126,13 @@ server {
         internal;
     }
 
+    # Webhook GitHub (déploiement auto) : exécuté par PHP, jamais servi brut
+    location = /webhook.php {
+        fastcgi_pass unix:/run/php/php${PHP_V}-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
     # Bloquer l'accès aux fichiers sensibles
     location ~ /\\. { deny all; }
     location ~ /(var|config|src|vendor|bin|templates)/ { deny all; }
@@ -152,7 +159,7 @@ log "HTTPS configuré. Renouvellement automatique activé."
 
 # --- 8. Webhook sudoers -------------------------------------------------------
 log "Configuration sudoers pour le webhook…"
-echo "www-data ALL=(ALL) NOPASSWD: $APP_DIR/deploy.sh" > /etc/sudoers.d/gestion_commandes
+echo "www-data ALL=(root) NOPASSWD: $APP_DIR/deploy.sh \"\"" > /etc/sudoers.d/gestion_commandes
 chmod 440 /etc/sudoers.d/gestion_commandes
 
 echo ""

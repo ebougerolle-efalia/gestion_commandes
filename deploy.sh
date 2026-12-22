@@ -56,6 +56,11 @@ else
   warn "Pas de dépôt Git détecté. Le code doit être mis à jour manuellement."
 fi
 
+# Supprimer le cache AVANT toute commande PHP : var/ appartient à www-data, et
+# ce script tourne en root (via sudo depuis le webhook). Root ne doit jamais
+# charger du code PHP que www-data aurait pu écrire dans var/cache.
+rm -rf var/cache
+
 echo "--- Composer ------------------------------------------------------------------"
 "$COMPOSERBIN" config allow-plugins.symfony/runtime true --no-interaction >/dev/null 2>&1 || true
 log "Installation des dépendances Composer…"
