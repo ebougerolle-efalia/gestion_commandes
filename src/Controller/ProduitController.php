@@ -6,6 +6,7 @@ use App\Entity\Carte;
 use App\Entity\Produit;
 use App\Repository\CarteRepository;
 use App\Repository\CategorieRepository;
+use App\Repository\LigneCommandeRepository;
 use App\Repository\ProduitRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -73,14 +74,15 @@ class ProduitController extends AbstractController
 
     #[IsGranted('ROLE_ADMIN')]
     #[Route('/produits/{carteId}/modifier/{id}', name: 'app_produit_edit', methods: ['POST'])]
-    public function edit(int $carteId, int $id, Request $request, ProduitRepository $repo, CategorieRepository $catRepo, EntityManagerInterface $em): Response
+    public function edit(int $carteId, int $id, Request $request, ProduitRepository $repo, CategorieRepository $catRepo, LigneCommandeRepository $ligneRepo, EntityManagerInterface $em): Response
     {
         $produit = $repo->find($id);
         if (!$produit) {
             throw $this->createNotFoundException();
         }
 
-        $produit->setNom($request->request->get('nom', $produit->getNom()));
+        $nouveauNom = trim((string) $request->request->get('nom', '')) ?: $produit->getNom();
+        $produit->setNom($nouveauNom);
         $produit->setPrix((float) $request->request->get('prix', $produit->getPrix()));
         $produit->setUnite($request->request->get('unite', $produit->getUnite()));
         $produit->setAPeser($request->request->getBoolean('a_peser'));
@@ -91,7 +93,11 @@ class ProduitController extends AbstractController
 
         $em->flush();
 
-        $this->addFlash('success', sprintf('Produit "%s" modifié.', $produit->getNom()));
+        // Les commandes déjà saisies sur cette carte prennent aussi le nouveau nom
+        $nbLignes = $ligneRepo->renommerProduit($produit->getCode(), $produit->getCarte()->getId(), $produit->getNom());
+
+        $this->addFlash('success', sprintf('Produit "%s" modifié.', $produit->getNom())
+            . ($nbLignes > 0 ? sprintf(' Nom mis à jour sur %d ligne(s) de commande.', $nbLignes) : ''));
 
         return $this->redirectToRoute('app_produit_index', ['carteId' => $carteId]);
     }
