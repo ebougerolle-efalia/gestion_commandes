@@ -41,6 +41,10 @@ class Commande
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $creneauRetrait = null;
 
+    #[ORM\ManyToOne(targetEntity: LieuRetrait::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?LieuRetrait $lieuRetrait = null;
+
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $commentaire = null;
 
@@ -92,6 +96,9 @@ class Commande
 
     public function getCreneauRetrait(): ?string { return $this->creneauRetrait; }
     public function setCreneauRetrait(?string $v): self { $this->creneauRetrait = $v; return $this; }
+
+    public function getLieuRetrait(): ?LieuRetrait { return $this->lieuRetrait; }
+    public function setLieuRetrait(?LieuRetrait $v): self { $this->lieuRetrait = $v; return $this; }
 
     public function getCommentaire(): ?string { return $this->commentaire; }
     public function setCommentaire(?string $v): self { $this->commentaire = $v; return $this; }

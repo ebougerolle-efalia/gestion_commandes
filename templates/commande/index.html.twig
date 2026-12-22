@@ -104,7 +104,7 @@
             </thead>
             <tbody class="divide-y divide-gray-100">
                 {% for cmd in commandes %}
-                <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }}">
+                <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }} {{ cmd.lieuRetrait ? cmd.lieuRetrait.nom|lower }}">
                     <td class="py-3.5 pl-5 pr-2">
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
@@ -135,7 +135,8 @@
                         {% if cmd.dateRetrait %}
                             <span class="text-sm text-gray-700">{{ cmd.dateRetrait|date('d/m/Y') }}</span>
                             {% if cmd.creneauRetrait %}<br><span class="text-[11px] text-gray-400">{{ cmd.creneauRetrait }}</span>{% endif %}
-                        {% else %}<span class="text-gray-300">—</span>{% endif %}
+                        {% elseif not cmd.lieuRetrait %}<span class="text-gray-300">—</span>{% endif %}
+                        {% if cmd.lieuRetrait %}<br><span class="text-[11px] text-gray-500"><i class="fas fa-map-marker-alt mr-1 text-gray-300"></i>{{ cmd.lieuRetrait.nom }}</span>{% endif %}
                     </td>
                     <td class="py-3.5 px-3 text-center">
                         {% set nbFait = 0 %}{% for l in cmd.lignes %}{% if l.produitFait %}{% set nbFait = nbFait + 1 %}{% endif %}{% endfor %}
