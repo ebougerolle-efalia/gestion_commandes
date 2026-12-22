@@ -66,9 +66,9 @@
                     <tr class="decompte-row hover:bg-gray-50/50 cursor-pointer" data-detail="decompte-{{ loop.index }}">
                         <td class="py-2.5 pl-5 pr-1"><i class="fas fa-chevron-right chevron text-gray-300 text-[10px] transition-transform"></i></td>
                         <td class="py-2.5 px-2 text-gray-700">{{ item.produit_nom }}</td>
-                        <td class="py-2.5 px-3 text-right font-semibold text-[#1c2434]">{{ item.quantite }}</td>
+                        <td class="py-2.5 px-3 text-right font-semibold text-[#1c2434]">{{ item.quantite|round(3)|replace({'.': ','}) }}</td>
                         <td class="py-2.5 px-3 text-gray-400">{{ item.unite }}</td>
-                        <td class="py-2.5 px-5 text-gray-600 text-[13px]">{% for d in item.detail %}<span class="whitespace-nowrap">{{ d[0] }}×{{ d[1] }}</span>{{ not loop.last ? ' · ' }}{% endfor %}</td>
+                        <td class="py-2.5 px-5 text-gray-600 text-[13px]">{% for d in item.detail %}<span class="whitespace-nowrap">{{ d[0] }}×{{ d[1] == 0 and item.unite == 'kg' ? 'à peser' : d[1]|round(3)|replace({'.': ','}) }}</span>{{ not loop.last ? ' · ' }}{% endfor %}</td>
                     </tr>
                     <tr class="decompte-detail" id="decompte-{{ loop.index }}" style="display:none">
                         <td colspan="5" class="p-0">
@@ -80,7 +80,7 @@
                                     <tr>
                                         <td class="py-1.5"><a href="{{ path('app_commande_edit', {carteId: carte.id, id: c.commande_id}) }}" class="text-blue-500 hover:text-blue-700">{{ c.numero }}</a></td>
                                         <td class="py-1.5 text-gray-700">{{ c.nom_client }}</td>
-                                        <td class="py-1.5 text-right font-semibold text-[#1c2434]">{{ c.quantite + 0 }} <span class="font-normal text-gray-400">{{ item.unite }}</span></td>
+                                        <td class="py-1.5 text-right font-semibold text-[#1c2434]">{% if c.quantite == 0 and item.unite == 'kg' %}<span class="font-medium text-amber-600">à peser</span>{% else %}{{ (c.quantite + 0)|round(3)|replace({'.': ','}) }} <span class="font-normal text-gray-400">{{ item.unite }}</span>{% endif %}</td>
                                         <td class="py-1.5 pl-4 text-gray-500">{{ c.date_retrait ? c.date_retrait|date('d/m/Y') : '—' }}{% if c.lieu %} · {{ c.lieu }}{% endif %}</td>
                                     </tr>
                                     {% endfor %}
