@@ -2,6 +2,11 @@
 {% block title %}Commandes — {{ carte.nom }}{% endblock %}
 {% block page_title %}Commandes{% endblock %}
 {% block page_actions %}
+    {% if commandes|length > 0 %}
+    <a href="{{ path('app_commande_pdf_all', {carteId: carte.id}) }}" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors" title="Toutes les fiches commande en un seul PDF">
+        <i class="fas fa-file-pdf text-[11px]"></i> Imprimer toutes les fiches
+    </a>
+    {% endif %}
     <a href="{{ path('app_commande_new', {carteId: carte.id}) }}" class="inline-flex items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-600 transition-colors">
         <i class="fas fa-plus text-[11px]"></i> Nouvelle commande
     </a>

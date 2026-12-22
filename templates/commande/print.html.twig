@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Commande {{ commande.numero }}</title>
+    <title>{% if commandes|length == 1 %}Commande {{ commandes|first.numero }}{% else %}Commandes{% endif %}</title>
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -57,9 +57,16 @@
         .totals-table tr.reste td { color: #dc3545; }
 
         .footer { margin-top: 30px; font-size: 8pt; color: #999; text-align: center; }
+
+        /* Une fiche par page */
+        .fiche { page-break-after: always; break-after: page; }
+        .fiche:last-child { page-break-after: auto; break-after: auto; }
     </style>
 </head>
 <body>
+
+{% for commande in commandes %}
+<div class="fiche">
 
     <h1>FICHE COMMANDE</h1>
 
@@ -157,6 +164,9 @@
     <div class="footer">
         Généré le {{ 'now'|date('d/m/Y à H:i') }} — Pierrick Bougerolle, Charcutier-Traiteur
     </div>
+
+</div>
+{% endfor %}
 
 </body>
 </html>
