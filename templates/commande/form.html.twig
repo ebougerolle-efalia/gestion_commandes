@@ -370,11 +370,11 @@ function renderLignes() {
                     <div class="flex items-center justify-center gap-1">
                         ${boutonPas(i, -1, 'parts')}
                         <input type="number" inputmode="numeric" aria-label="Nombre de parts de ${esc(l.produitNom)}" class="w-12 h-10 text-center rounded-lg border border-gray-200 text-sm outline-none focus:border-blue-400"
-                               value="${l.nombreParts || ''}" min="0" step="1" placeholder="0"
+                               value="${l.nombreParts || ''}" min="0" step="1" placeholder="—"
                                onchange="updateParts(${i}, this.value)">
                         ${boutonPas(i, 1, 'parts')}
                     </div>
-                    <div class="text-xs text-gray-500 mt-0.5">part${l.nombreParts > 1 ? 's' : ''}</div>
+                    <div class="text-xs text-gray-500 mt-0.5">${l.nombreParts > 0 ? 'part' + (l.nombreParts > 1 ? 's' : '') : 'au poids'}</div>
                     ${poidsInfo}
                 </td>
                 <td class="py-3 px-3 text-right text-gray-500 whitespace-nowrap hidden sm:table-cell">${eur(l.prixUnitaire)}/kg</td>
@@ -479,7 +479,7 @@ function updateRecap(total) {
     let html = '<div class="space-y-2 mb-4">';
     lignes.forEach(l => {
         if (l.aPeser) {
-            const partsLabel = l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : '';
+            const partsLabel = l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : 'au poids · ';
             if (l.quantite > 0) {
                 html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)} <span class="text-gray-500">(${nb(l.quantite)} kg)</span></span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(l.montantPese)}</span></div>`;
             } else {

@@ -114,7 +114,8 @@ class CommandeRepository extends ServiceEntityRepository
      * Statistiques pour une carte, éventuellement filtrées par date / lieu de retrait.
      *
      * Le décompte par produit donne, pour chaque produit :
-     *  - quantite : le total (parts pour les produits à peser, sinon quantité dans l'unité du produit)
+     *  - quantite : le total (parts pour les produits à peser ; kg pesés pour ceux commandés au poids,
+     *    sans parts, 0 tant qu'ils ne sont pas pesés ; sinon quantité dans l'unité du produit)
      *  - detail   : [[nombre de commandes, quantité], ...] du plus gros au plus petit (ex. 3×6)
      *  - commandes : les lignes concernées (n°, client, quantité, date, lieu)
      *
@@ -131,11 +132,12 @@ class CommandeRepository extends ServiceEntityRepository
             [$carte->getId(), ...$params]
         )->fetchAssociative();
 
-        // Produits à peser : décompte en parts commandées ; sinon en quantité/unité.
+        // Produits à peser : décompte en parts commandées ; commandés au poids (0 part) : en kg pesés.
+        // Sinon en quantité/unité.
         $lignes = $conn->executeQuery(
             "SELECT lc.produit_code, lc.produit_nom,
-                    CASE WHEN lc.a_peser = 1 THEN lc.nombre_parts ELSE lc.quantite END as quantite,
-                    CASE WHEN lc.a_peser = 1 THEN 'parts' ELSE lc.unite END as unite,
+                    CASE WHEN lc.a_peser = 1 AND lc.nombre_parts > 0 THEN lc.nombre_parts ELSE lc.quantite END as quantite,
+                    CASE WHEN lc.a_peser = 1 THEN (CASE WHEN lc.nombre_parts > 0 THEN 'parts' ELSE 'kg' END) ELSE lc.unite END as unite,
                     c.id as commande_id, c.numero, c.nom_client, c.date_retrait, l.nom as lieu
              FROM lignes_commande lc
              JOIN commandes c ON lc.commande_id = c.id
@@ -148,13 +150,14 @@ class CommandeRepository extends ServiceEntityRepository
         $decompte = [];
         foreach ($lignes as $l) {
             $cle = $l['produit_code'] . '|' . $l['produit_nom'] . '|' . $l['unite'];
-            $q = (float) $l['quantite'];
+            $q = round((float) $l['quantite'], 3);
             $decompte[$cle] ??= ['produit_nom' => $l['produit_nom'], 'unite' => $l['unite'], 'quantite' => 0.0, 'parQuantite' => [], 'commandes' => []];
             $decompte[$cle]['quantite'] += $q;
             $decompte[$cle]['parQuantite'][(string) $q] = ($decompte[$cle]['parQuantite'][(string) $q] ?? 0) + 1;
             $decompte[$cle]['commandes'][] = $l;
         }
         foreach ($decompte as &$d) {
+            $d['quantite'] = round($d['quantite'], 3);   // ex. 0,6 + 0,3 + 0,3 = 1,2 et non 1,2000000000000002
             krsort($d['parQuantite'], SORT_NUMERIC);
             $d['detail'] = array_map(fn ($q, $nb) => [$nb, (float) $q], array_keys($d['parQuantite']), $d['parQuantite']);
             unset($d['parQuantite']);

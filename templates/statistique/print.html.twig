@@ -157,9 +157,9 @@
             {% for item in stats.decompte %}
             <tr>
                 <td>{{ item.produit_nom }}</td>
-                <td class="r qte">{{ item.quantite }}</td>
+                <td class="r qte">{{ item.quantite|round(3)|replace({'.': ','}) }}</td>
                 <td>{{ item.unite }}</td>
-                <td class="detail">{% for d in item.detail %}{{ d[0] }}×{{ d[1] }}{{ not loop.last ? ' · ' }}{% endfor %}</td>
+                <td class="detail">{% for d in item.detail %}{{ d[0] }}×{{ d[1] == 0 and item.unite == 'kg' ? 'à peser' : d[1]|round(3)|replace({'.': ','}) }}{{ not loop.last ? ' · ' }}{% endfor %}</td>
             </tr>
             {% endfor %}
         </tbody>
