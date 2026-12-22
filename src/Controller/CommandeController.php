@@ -195,13 +195,41 @@ class CommandeController extends AbstractController
 
         return $gotenberg->html()
             ->content('commande/print.html.twig', [
-                'commande' => $commande,
+                'commandes' => [$commande],
             ])
             ->paperSize(8.27, 11.69)          // A4 en pouces
             ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
             ->printBackground(true)
             ->preferCssPageSize(false)
             ->fileName('commande-' . $commande->getNumero() . '.pdf')
+            ->generate()
+            ->stream();
+    }
+
+    /** PDF fiches client de toutes les commandes de la carte (une par page) */
+    #[Route('/commandes/{carteId}/pdf', name: 'app_commande_pdf_all')]
+    public function pdfAll(int $carteId, CarteRepository $carteRepo, CommandeRepository $cmdRepo, GotenbergPdfInterface $gotenberg): Response
+    {
+        $carte = $carteRepo->find($carteId);
+        if (!$carte) {
+            throw $this->createNotFoundException();
+        }
+
+        $commandes = $cmdRepo->findByCarte($carte);
+        if (count($commandes) === 0) {
+            $this->addFlash('warning', 'Aucune commande à imprimer pour cette carte.');
+            return $this->redirectToRoute('app_commande_index', ['carteId' => $carte->getId()]);
+        }
+
+        return $gotenberg->html()
+            ->content('commande/print.html.twig', [
+                'commandes' => $commandes,
+            ])
+            ->paperSize(8.27, 11.69)          // A4 en pouces
+            ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
+            ->printBackground(true)
+            ->preferCssPageSize(false)
+            ->fileName('commandes-' . $carte->getNom() . '.pdf')
             ->generate()
             ->stream();
     }
