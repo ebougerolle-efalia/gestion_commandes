@@ -1,0 +1,148 @@
+{% extends 'base.html.twig' %}
+{% block title %}Production — {{ carte.nom }}{% endblock %}
+{% block page_title %}Production{% endblock %}
+
+{% macro nombre(v) %}{{ v|round(3)|replace({'.': ','}) }}{% endmacro %}
+
+{% block stylesheets %}
+<style>
+    .categorie[hidden], .produit[hidden], .produit [hidden] { display:none; }
+    .produit .chevron { transition:transform .15s; }
+    .produit .deplier[aria-expanded="true"] .chevron { transform:rotate(90deg); }
+    .ligne-fait { background:#fff; color:#4b5563; border-color:#d1d5db; }
+    .ligne-fait[aria-pressed="true"] { background:#16a34a; color:#fff; border-color:#16a34a; }
+    .btn-tout { background:#16a34a; color:#fff; }
+    .btn-tout:hover { background:#15803d; }
+</style>
+{% endblock %}
+
+{% block body %}
+{{ include('_filtres_retrait.html.twig', {route: 'app_production_index'}) }}
+
+<div class="mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+    <div class="relative flex-1 max-w-xl">
+        <input type="search" id="recherche" placeholder="Rechercher un produit…" aria-label="Rechercher un produit" autocomplete="off" class="w-full h-12 pl-11 pr-3 rounded-xl border border-gray-200 bg-white text-base outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+    </div>
+    <div class="flex items-center gap-4">
+        <span class="text-sm text-gray-500"><strong class="text-lg text-[#1c2434] tabular-nums" id="nbTermines"></strong> <span id="surTermines"></span></span>
+        <button type="button" id="masquer" class="puce" aria-pressed="false">Masquer les terminés</button>
+    </div>
+</div>
+
+{% for cat in stats.parCategorie %}
+<section class="categorie rounded-2xl border border-gray-200 bg-white mb-4 overflow-hidden">
+    <h2 class="bg-gray-50 px-4 sm:px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-gray-600">{{ cat.nom }}</h2>
+    <div class="divide-y divide-gray-100">
+        {% for item in cat.produits %}
+        {% set id = 'lignes-' ~ loop.parent.loop.index ~ '-' ~ loop.index %}
+        <div class="produit" data-nom="{{ item.produit_nom }}" data-unite="{{ item.unite }}">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 sm:px-5 py-3">
+                <button type="button" class="deplier flex items-center gap-3 flex-1 min-w-0 basis-full sm:basis-auto text-left min-h-11" aria-expanded="false" aria-controls="{{ id }}" title="Voir les commandes">
+                    <i class="fas fa-chevron-right chevron text-gray-400 text-xs"></i>
+                    <span class="min-w-0">
+                        <span class="block text-[15px] font-medium text-gray-800">{{ item.produit_nom }}</span>
+                        <span class="block text-xs text-gray-500 mt-0.5">{% for d in item.detail %}<span class="whitespace-nowrap">{{ d[0] }}×{{ d[1] == 0 and item.unite == 'kg' ? 'à peser' : _self.nombre(d[1]) }}</span>{{ not loop.last ? ' · ' }}{% endfor %}</span>
+                    </span>
+                </button>
+                <span class="flex-1 sm:flex-none sm:w-40 sm:text-right"><strong class="text-lg text-[#1c2434] tabular-nums">{{ item.quantite == 0 and item.unite == 'kg' ? '—' : _self.nombre(item.quantite) }}</strong> <span class="text-sm text-gray-500">{{ item.unite }}</span><span class="etat block text-xs"></span></span>
+                <span class="sm:w-52 flex justify-end">
+                    <button type="button" class="tout btn btn-tout min-h-11"><i class="fas fa-check"></i> <span class="tout-texte"></span></button>
+                    <span class="termine badge badge-succes text-sm"><i class="fas fa-check text-[10px]"></i> Tout fait</span>
+                </span>
+            </div>
+            <ul id="{{ id }}" class="lignes divide-y divide-gray-100 bg-[#f8fafc] border-t border-gray-100 px-4 sm:px-5" hidden>
+                {% for c in item.commandes %}
+                <li class="ligne flex items-center gap-3 py-2 text-sm" data-id="{{ c.ligne_id }}" data-fait="{{ c.produit_fait ? 1 : 0 }}" data-quantite="{{ c.quantite }}">
+                    <strong class="w-20 text-right tabular-nums text-[#1c2434] whitespace-nowrap">{% if c.quantite == 0 and item.unite == 'kg' %}<span class="text-amber-600 font-medium">à peser</span>{% else %}{{ _self.nombre(c.quantite + 0) }} <span class="font-normal text-gray-500">{{ item.unite }}</span>{% endif %}</strong>
+                    <span class="flex-1 min-w-0"><span class="text-gray-800">{{ c.nom_client }}</span> <span class="block text-xs text-gray-500">{{ c.numero }}{{ c.date_retrait ? ' · ' ~ c.date_retrait|date('d/m') }}{{ c.lieu ? ' · ' ~ c.lieu }}</span>{% if c.commentaire %}<span class="block text-[13px] text-gray-600">→ {{ c.commentaire }}</span>{% endif %}</span>
+                    <button type="button" class="ligne-fait btn min-h-11 w-24"></button>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endfor %}
+<p id="vide" hidden class="rounded-2xl border border-gray-200 bg-white py-14 px-4 text-center text-gray-600"></p>
+{{ include('_annulation.html.twig') }}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+const produits = [...document.querySelectorAll('.produit')];
+const recherche = document.getElementById('recherche'), masquer = document.getElementById('masquer');
+const nb = v => (Math.round(v * 1000) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+const lignesDe = p => [...p.querySelectorAll('.ligne')];
+const aFaire = p => lignesDe(p).filter(l => l.dataset.fait !== '1');
+
+function majProduit(p) {
+    const lignes = lignesDe(p), restantes = aFaire(p);
+    lignes.forEach(l => {
+        const b = l.querySelector('.ligne-fait'), fait = l.dataset.fait === '1';
+        b.textContent = fait ? '✓ Fait' : 'À faire';
+        b.setAttribute('aria-pressed', fait ? 'true' : 'false');
+    });
+    const fini = !restantes.length, commence = restantes.length < lignes.length;
+    p.querySelector('.termine').hidden = !fini;
+    p.querySelector('.tout').hidden = fini;
+    p.querySelector('.tout-texte').textContent = commence ? `Marquer le reste fait (${restantes.length})` : `Tout marquer fait (${lignes.length})`;
+    const etat = p.querySelector('.etat'), reste = restantes.reduce((t, l) => t + Number(l.dataset.quantite), 0);
+    etat.textContent = !fini && commence ? (reste > 0 ? `reste ${nb(reste)}` : `reste ${restantes.length} commande${restantes.length > 1 ? 's' : ''}`) : '';
+    etat.className = 'etat block text-xs text-amber-700';
+}
+function afficher() {
+    const mots = sansAccents(recherche.value).trim().split(/\s+/).filter(Boolean);
+    const sansTermines = masquer.getAttribute('aria-pressed') === 'true';
+    produits.forEach(p => {
+        p.hidden = !mots.every(m => sansAccents(p.dataset.nom).includes(m)) || (sansTermines && !aFaire(p).length);
+    });
+    document.querySelectorAll('.categorie').forEach(c => { c.hidden = ![...c.querySelectorAll('.produit')].some(p => !p.hidden); });
+    const termines = produits.filter(p => !aFaire(p).length).length;
+    document.getElementById('nbTermines').textContent = termines;
+    document.getElementById('surTermines').textContent = `/ ${produits.length} produit${produits.length > 1 ? 's' : ''} terminé${produits.length > 1 ? 's' : ''}`;
+    const vide = document.getElementById('vide');
+    vide.hidden = produits.some(p => !p.hidden);
+    vide.textContent = !produits.length ? 'Aucun produit à fabriquer pour ces filtres.' : mots.length ? 'Aucun produit ne correspond.' : 'Tout est fait.';
+}
+recherche.addEventListener('input', afficher);
+masquer.addEventListener('click', () => {
+    masquer.setAttribute('aria-pressed', masquer.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    afficher();
+});
+
+async function marquer(p, lignes, fait) {
+    const boutons = p.querySelectorAll('.tout, .ligne-fait');
+    boutons.forEach(b => b.disabled = true);
+    try {
+        const data = await envoyer('/api/lignes/production', { lignes: lignes.map(l => Number(l.dataset.id)), produitFait: fait });
+        lignes.forEach(l => { l.dataset.fait = fait ? '1' : '0'; });
+        majProduit(p);
+        afficher();
+        // Lignes réellement changées : « Annuler » ne touche pas à ce qu'un collègue avait déjà marqué
+        return lignes.filter(l => data.modifiees.includes(Number(l.dataset.id)));
+    } catch (e) {
+        console.error(e);
+        alert("La production n'a pas pu être enregistrée (connexion perdue ?). Rechargez la page puis recommencez.");
+        return null;
+    } finally {
+        boutons.forEach(b => b.disabled = false);
+    }
+}
+produits.forEach(p => {
+    majProduit(p);
+    const deplier = p.querySelector('.deplier'), liste = p.querySelector('.lignes');
+    deplier.addEventListener('click', () => {
+        liste.hidden = !liste.hidden;
+        deplier.setAttribute('aria-expanded', liste.hidden ? 'false' : 'true');
+    });
+    p.querySelector('.tout').addEventListener('click', async () => {
+        const changees = await marquer(p, aFaire(p), true);
+        if (changees?.length) proposerAnnulation(`${p.dataset.nom} : ${changees.length} commande${changees.length > 1 ? 's' : ''} marquée${changees.length > 1 ? 's' : ''} « Fait »`, () => marquer(p, changees, false));
+    });
+    lignesDe(p).forEach(l => l.querySelector('.ligne-fait').addEventListener('click', () => marquer(p, [l], l.dataset.fait !== '1')));
+});
+afficher();
+</script>
+{% endblock %}

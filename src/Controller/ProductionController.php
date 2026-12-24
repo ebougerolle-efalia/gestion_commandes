@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Controller;
+
+use App\Repository\CarteRepository;
+use App\Repository\CommandeRepository;
+use App\Repository\LigneCommandeRepository;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+/** Suivi de la fabrication par produit (sans aucun montant) */
+class ProductionController extends AbstractController
+{
+    #[Route('/production/{carteId}', name: 'app_production_index', requirements: ['carteId' => '\d+'])]
+    public function index(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo): Response
+    {
+        $carte = $carteRepo->find($carteId);
+        if (!$carte) {
+            throw $this->createNotFoundException('Carte non trouvée');
+        }
+
+        $filtres = [
+            'date' => (string) $request->query->get('date', ''),
+            'lieu' => (string) $request->query->get('lieu', ''),
+        ];
+
+        return $this->render('production/index.html.twig', [
+            'carte' => $carte,
+            'cartes' => $carteRepo->findAllOrdered(),
+            'filtres' => $filtres,
+            'options' => $cmdRepo->getOptionsFiltres($carte),
+            'aucun' => CommandeRepository::FILTRE_AUCUN,
+            'stats' => $cmdRepo->getStats($carte, $filtres),
+        ]);
+    }
+
+    /**
+     * Marquer plusieurs lignes « Fait » (ou « À faire ») d'un coup (AJAX).
+     * La page envoie les lignes qu'elle affiche : une commande saisie entre-temps n'est pas marquée à l'insu de l'utilisateur.
+     */
+    #[Route('/api/lignes/production', name: 'app_production_lot', methods: ['POST'])]
+    public function lot(Request $request, LigneCommandeRepository $repo): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true);
+        if (!is_bool($data['produitFait'] ?? null) || !is_array($data['lignes'] ?? null)) {
+            return new JsonResponse(['error' => 'Paramètres « lignes » et « produitFait » attendus'], 400);
+        }
+
+        return new JsonResponse([
+            'ok' => true,
+            'modifiees' => $repo->marquerProduction(array_map('intval', $data['lignes']), $data['produitFait']),
+        ]);
+    }
+}

@@ -1,0 +1,24 @@
+{# Filtres date / lieu de retrait en puces (liens).
+   Attend : route, carte, options, filtres {date, lieu}, aucun, toutes (valeur du filtre « toutes les dates », '' par défaut) #}
+{% set jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'] %}
+{% set toutes = toutes|default('') %}
+{% macro puce(route, carte, date, lieu, actif, libelle, nb) %}<a href="{{ path(route, {carteId: carte.id}|merge({date: date, lieu: lieu}|filter(v => v != ''))) }}" class="puce" aria-current="{{ actif ? 'true' : 'false' }}">{{ libelle }}{% if nb is not null %} <span class="nb">{{ nb }}</span>{% endif %}</a>{% endmacro %}
+<style>
+    .puce { display:inline-flex; align-items:center; gap:.35rem; min-height:2.5rem; padding:0 .9rem; border:1px solid #e5e7eb; border-radius:9999px; background:#fff; color:#4b5563; font-size:.8125rem; white-space:nowrap; cursor:pointer; transition:background-color .15s, border-color .15s; }
+    .puce:hover { border-color:#93c5fd; }
+    .puce[aria-current="true"], .puce[aria-pressed="true"] { background:#1c2434; border-color:#1c2434; color:#fff; font-weight:600; }
+    .puce .nb { font-size:.75rem; opacity:.6; font-variant-numeric:tabular-nums; }
+</style>
+<div class="rounded-2xl border border-gray-200 bg-white px-4 sm:px-5 py-3 mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filtres">
+    {{ _self.puce(route, carte, toutes, filtres.lieu, filtres.date == toutes, 'Toutes les dates', null) }}
+    {% for date, nb in options.dates %}{{ _self.puce(route, carte, date, filtres.lieu, filtres.date == date, jours[date|date('w')] ~ ' ' ~ date|date('d/m'), nb) }}
+    {% endfor %}
+    {% if options.sansDate > 0 %}{{ _self.puce(route, carte, aucun, filtres.lieu, filtres.date == aucun, 'Sans date', options.sansDate) }}{% endif %}
+    {% if options.lieux|length + (options.sansLieu > 0 ? 1 : 0) > 1 %}
+    <span class="w-px h-6 bg-gray-200 mx-1"></span>
+    {{ _self.puce(route, carte, filtres.date, '', filtres.lieu == '', 'Tous les lieux', null) }}
+    {% for id, l in options.lieux %}{{ _self.puce(route, carte, filtres.date, id, filtres.lieu == id ~ '', l.nom, l.nb) }}
+    {% endfor %}
+    {% if options.sansLieu > 0 %}{{ _self.puce(route, carte, filtres.date, aucun, filtres.lieu == aucun, 'Sans lieu', options.sansLieu) }}{% endif %}
+    {% endif %}
+</div>

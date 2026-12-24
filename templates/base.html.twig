@@ -107,6 +107,8 @@
             <ul class="space-y-0.5 mb-6">
                 {{ _self.lienMenu(path('app_commande_index', {carteId: carteNav.id}), 'clipboard-list', 'Commandes', route == 'app_commande_index') }}
                 {{ _self.lienMenu(path('app_commande_new', {carteId: carteNav.id}), 'cart-plus', 'Saisie commande', routeSaisie) }}
+                {{ _self.lienMenu(path('app_production_index', {carteId: carteNav.id}), 'utensils', 'Production', route == 'app_production_index') }}
+                {{ _self.lienMenu(path('app_retrait_index', {carteId: carteNav.id}), 'bag-shopping', 'Retraits', route == 'app_retrait_index') }}
                 {{ _self.lienMenu(path('app_commande_etiquettes', {carteId: carteNav.id}), 'print', 'Étiquettes', route starts with 'app_commande_etiquettes') }}
                 {% if is_granted('ROLE_ADMIN') %}
                 {{ _self.lienMenu(path('app_produit_index', {carteId: carteNav.id}), 'box-open', 'Produits', route starts with 'app_produit') }}

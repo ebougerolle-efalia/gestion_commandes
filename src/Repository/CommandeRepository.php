@@ -145,7 +145,7 @@ class CommandeRepository extends ServiceEntityRepository
         // (poids_commande est en grammes), ou en kg pesés si le poids demandé n'est pas connu (0 part).
         // Sinon en quantité/unité. La catégorie vient du produit de la carte (même code).
         $lignes = $conn->executeQuery(
-            "SELECT lc.produit_code, lc.produit_nom, lc.produit_fait,
+            "SELECT lc.id as ligne_id, lc.produit_code, lc.produit_nom, lc.produit_fait, lc.commentaire,
                     CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 AND lc.poids_commande > 0 THEN lc.poids_commande / 1000.0
                          WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN lc.nombre_parts
                          ELSE lc.quantite END as quantite,

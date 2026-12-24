@@ -105,6 +105,10 @@ gestion_commandes/
 - Responsive : sidebar escamotable sur mobile
 - Header fixe, contenu scrollable indépendamment
 
+### Production et retraits
+- **Production** : par produit, « Tout marquer fait » en une fois, ou commande par commande
+- **Retraits** : une fiche par commande (retraits du jour par défaut), validation en un clic
+
 ### Commandes
 - **DataTable** : pagination, sélecteur par page (5/10/15/25/50), recherche temps réel
 - **Lignes dépliables** : détail produits, quantités, prix, montants
@@ -137,6 +141,7 @@ gestion_commandes/
 |-------|---------|-------------|
 | `/api/produits/recherche?q=...&carteId=...` | GET | Autocomplétion produits |
 | `/api/production/{ligneId}` | POST | Toggle production (fait/pas fait) |
+| `/api/lignes/production` | POST | Marquer plusieurs lignes fait / à faire (page Production) |
 | `/api/commandes/{id}/retrait` | POST | Valider / annuler le retrait d'une commande entière (la solde) |
 | `/api/ligne/{ligneId}/poids` | POST | Mise à jour poids produit à peser |
 | `/api/commandes/{carteId}/devis/{id}` | POST | Générer numéro de devis |

@@ -1,0 +1,26 @@
+{# Bandeau « c'est fait — Annuler » en bas de l'écran : proposerAnnulation(texte, fonction) #}
+<div id="annulation" hidden role="status" class="fixed bottom-5 left-4 right-20 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 z-40 rounded-xl bg-[#1c2434] text-white shadow-lg pl-5 pr-2 py-2 text-sm">
+    <div class="flex items-center justify-between gap-4">
+        <span id="annulationTexte"></span>
+        <button type="button" id="annulationBouton" class="rounded-lg px-4 min-h-11 font-semibold text-blue-300 hover:bg-white/10">Annuler</button>
+    </div>
+</div>
+<style>#annulation[hidden] { display:none; }</style>
+<script>
+let annulationMinuteur;
+function proposerAnnulation(texte, annuler) {
+    const bandeau = document.getElementById('annulation');
+    document.getElementById('annulationTexte').textContent = texte;
+    document.getElementById('annulationBouton').onclick = () => { bandeau.hidden = true; annuler(); };
+    bandeau.hidden = false;
+    clearTimeout(annulationMinuteur);
+    annulationMinuteur = setTimeout(() => { bandeau.hidden = true; }, 10000);
+}
+async function envoyer(url, donnees) {
+    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(donnees) });
+    // Session expirée : la réponse est la page de connexion, pas du JSON
+    if (!resp.ok || resp.redirected) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+}
+const sansAccents = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+</script>
