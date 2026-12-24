@@ -29,7 +29,7 @@
     .production-badge:hover { background:#f9fafb; }
     .production-badge.fait { background:#16a34a; color:#fff; border-color:#16a34a; }
     .production-badge.fait:hover { background:#15803d; }
-    .retiree-badge[hidden] { display:none; }
+    .retiree-badge[hidden], #nbAPeser[hidden] { display:none; }
     .retrait-icone { color:#9ca3af; }
     .retrait-icone:hover { color:#16a34a; background:#f0fdf4; }
     .retrait-icone[aria-pressed="true"] { color:#16a34a; }
@@ -56,15 +56,15 @@
 
 {% set nbAPeser = commandes|filter(c => c.nbAPeser > 0)|length %}
 {% set nbPretes = 0 %}{% for cmd in commandes %}{% if cmd.lignes|length > 0 and cmd.lignes|filter(l => not l.produitFait)|length == 0 %}{% set nbPretes = nbPretes + 1 %}{% endif %}{% endfor %}
-{# ===== Indicateurs (une ligne) ===== #}
+{# ===== Indicateurs (une ligne) : recalculés en JS selon la recherche et les filtres (majIndicateurs) ===== #}
 <div class="mb-5 rounded-2xl border border-gray-200 bg-white px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-    <span><strong class="text-[#1c2434] text-base tabular-nums">{{ commandes|length }}</strong> <span class="text-gray-500">commande{{ commandes|length > 1 ? 's' }}</span></span>
-    <span><strong class="text-[#1c2434] tabular-nums">{{ totalCA|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">chiffre d'affaires</span></span>
-    <span><strong class="text-[#1c2434] tabular-nums">{{ totalAcomptes|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">d'acomptes</span></span>
+    <span><strong class="text-[#1c2434] text-base tabular-nums" id="nbCommandes">{{ commandes|length }}</strong> <span class="text-gray-500" id="surCommandes">commande{{ commandes|length > 1 ? 's' }}</span></span>
+    <span><strong class="text-[#1c2434] tabular-nums" id="totalCA">{{ totalCA|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">chiffre d'affaires</span></span>
+    <span><strong class="text-[#1c2434] tabular-nums" id="totalAcomptes">{{ totalAcomptes|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">d'acomptes</span></span>
     <span><strong class="text-red-600 tabular-nums" id="totalReste">{{ totalReste|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">à encaisser</span></span>
-    {% if nbAPeser > 0 %}<span class="badge badge-alerte">{{ nbAPeser }} à peser</span>{% endif %}
+    <span class="badge badge-alerte" id="nbAPeser" {{ nbAPeser > 0 ? '' : 'hidden' }}>{{ nbAPeser }} à peser</span>
     <span class="badge badge-succes" id="nbPretes">{{ nbPretes }} prête{{ nbPretes > 1 ? 's' }}</span>
-    {% if commandes|length > 0 %}<span title="Selon la recherche et les filtres en cours"><strong class="text-[#1c2434] tabular-nums" id="nbRetirees">{{ commandes|filter(c => c.retiree)|length }}</strong> <span class="text-gray-500" id="surRetirees">/ {{ commandes|length }} retirée{{ commandes|length > 1 ? 's' }}</span></span>{% endif %}
+    {% if commandes|length > 0 %}<span><strong class="text-[#1c2434] tabular-nums" id="nbRetirees">{{ commandes|filter(c => c.retiree)|length }}</strong> <span class="text-gray-500" id="surRetirees">/ {{ commandes|length }} retirée{{ commandes|length > 1 ? 's' }}</span></span>{% endif %}
 </div>
 
 {# ===== Table Card ===== #}
@@ -146,7 +146,7 @@
                 {% set pret = cmd.lignes|length > 0 and cmd.lignes|filter(l => not l.produitFait)|length == 0 %}
                 <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }} {{ cmd.lieuRetrait ? cmd.lieuRetrait.nom|lower }}"
                     data-date="{{ cmd.dateRetrait ? cmd.dateRetrait|date('Y-m-d') : 'aucune' }}" data-lieu="{{ cmd.lieuRetrait ? 'l' ~ cmd.lieuRetrait.id : 'aucun' }}"
-                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}" data-aretirer="{{ cmd.retiree ? 0 : 1 }}" data-reste="{{ cmd.reste }}">
+                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}" data-aretirer="{{ cmd.retiree ? 0 : 1 }}" data-reste="{{ cmd.reste }}" data-total="{{ cmd.total }}" data-acompte="{{ cmd.acompte }}">
                     <td class="py-3.5 pl-5 pr-2">
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
@@ -426,11 +426,25 @@ const actives = famille => puces.filter(p => p.dataset.filtre === famille && p.g
 const filtresActifs = () => puces.some(p => p.getAttribute('aria-pressed') === 'true');
 
 let baseRetraits = allEntries;
-function majNbRetirees() {
-    const nb = document.getElementById('nbRetirees');
-    if (!nb) return;   // carte sans commande
-    nb.textContent = baseRetraits.filter(r => r.dataset.aretirer === '0').length;
-    document.getElementById('surRetirees').textContent = `/ ${baseRetraits.length} retirée${baseRetraits.length > 1 ? 's' : ''}`;
+// Ligne d'indicateurs : porte sur les commandes filtrées (toutes les pages, pas seulement celle affichée)
+function majIndicateurs() {
+    if (!allEntries.length) return;   // carte sans commande
+    const ecrire = (id, texte) => { document.getElementById(id).textContent = texte; };
+    const somme = cle => filtered.reduce((t, r) => t + Number(r.dataset[cle]), 0);
+    const nombre = (lignes, cle, valeur) => lignes.filter(r => r.dataset[cle] === valeur).length;
+    const s = n => n > 1 ? 's' : '';
+    const n = filtered.length, tout = allEntries.length;
+    ecrire('nbCommandes', n);
+    ecrire('surCommandes', n < tout ? `/ ${tout} commande${s(tout)}` : `commande${s(n)}`);
+    ecrire('totalCA', eur(somme('total')));
+    ecrire('totalAcomptes', eur(somme('acompte')));
+    ecrire('totalReste', eur(somme('reste')));
+    const nbAPeser = nombre(filtered, 'apeser', '1'), nbPretes = nombre(filtered, 'pasprete', '0');
+    ecrire('nbAPeser', `${nbAPeser} à peser`);
+    document.getElementById('nbAPeser').hidden = nbAPeser === 0;
+    ecrire('nbPretes', `${nbPretes} prête${s(nbPretes)}`);
+    ecrire('nbRetirees', nombre(baseRetraits, 'aretirer', '0'));
+    ecrire('surRetirees', `/ ${baseRetraits.length} retirée${s(baseRetraits.length)}`);
 }
 
 function appliquerFiltres(garderPage) {
@@ -444,7 +458,7 @@ function appliquerFiltres(garderPage) {
     filtered = allEntries.filter(row => correspond(row, statuts));
     // Compteur de retraits : mêmes filtres, sauf « À retirer » (qui donnerait toujours 0)
     baseRetraits = allEntries.filter(row => correspond(row, statuts.filter(st => st !== 'aretirer')));
-    majNbRetirees();
+    majIndicateurs();
     if (!garderPage) currentPage = 1;
     document.getElementById('btnReinitFiltres')?.classList.toggle('hidden', !filtresActifs());
     sessionStorage.setItem(CLE_FILTRES, JSON.stringify({ q: document.getElementById('searchCommandes').value, puces: puces.filter(p => p.getAttribute('aria-pressed') === 'true').map(p => p.dataset.filtre + ':' + p.dataset.valeur), perPage, page: currentPage }));
@@ -536,8 +550,7 @@ function majProduction(detailRow) {
     const prod = cmdRow.querySelector('[id^="prod-"]');
     if (prod) prod.innerHTML = badgeProduction(done, total);
     cmdRow.dataset.pasprete = total > 0 && done === total ? '0' : '1';
-    const nbPretes = allEntries.filter(r => r.dataset.pasprete === '0').length;
-    document.getElementById('nbPretes').textContent = `${nbPretes} prête${nbPretes > 1 ? 's' : ''}`;
+    majIndicateurs();
 }
 
 // ===== RETRAIT (commande entière) =====
@@ -570,12 +583,12 @@ document.querySelectorAll('.retrait-btn').forEach(btn => {
         }
     });
 });
-// Reste à payer de la commande et total « à encaisser »
+// Reste à payer de la commande
 function majPaiement(cmdRow, data) {
     cmdRow.querySelector('[id^="reste-"]').innerHTML = badgeReste(data.reste, data.nbAPeser);
     cmdRow.dataset.reste = data.reste;
     cmdRow.dataset.nonsolde = data.nbAPeser > 0 || data.reste > 0 ? '1' : '0';
-    document.getElementById('totalReste').textContent = eur(allEntries.reduce((t, r) => t + Number(r.dataset.reste), 0));
+    majIndicateurs();
 }
 function majRetrait(cmdRow, detailRow, boutons, data) {
     cmdRow.dataset.aretirer = data.retiree ? '0' : '1';
@@ -601,7 +614,6 @@ function majRetrait(cmdRow, detailRow, boutons, data) {
         detailRow.querySelectorAll('.production-badge').forEach(b => afficherFait(b, true));
         majProduction(detailRow);
     }
-    majNbRetirees();
 }
 
 // Mêmes rendus que les macros Twig badgeReste / badgeProduction
@@ -648,6 +660,7 @@ document.querySelectorAll('.poids-input').forEach(input => {
                 : `<span class="text-sm font-semibold text-[#1c2434] tabular-nums">${eur(data.total)}</span>`;
             if (etat) etat.innerHTML = poids > 0 ? '<span class="text-green-600"><i class="fas fa-check text-[10px]"></i> pesé, enregistré</span>' : '<span class="text-gray-500">poids effacé</span>';
             cmdRow.dataset.apeser = data.nbAPeser > 0 ? '1' : '0';
+            cmdRow.dataset.total = data.total;
             majPaiement(cmdRow, data);
             this.classList.add('border-green-400', 'bg-green-50');
             setTimeout(() => { this.classList.remove('border-green-400', 'bg-green-50'); this.classList.add('border-amber-300', 'bg-amber-50'); }, 800);
