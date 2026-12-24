@@ -29,7 +29,7 @@ class RetraitController extends AbstractController
         $date = (string) $request->query->get('date', '');
         if ($date === '') {
             // Par défaut : les retraits du jour, s'il y en a
-            $aujourdhui = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris')))->format('Y-m-d');
+            $aujourdhui = (new \DateTimeImmutable('now', new \DateTimeZone(Commande::FUSEAU)))->format('Y-m-d');
             $date = isset($options['dates'][$aujourdhui]) ? $aujourdhui : self::TOUTES;
         }
 

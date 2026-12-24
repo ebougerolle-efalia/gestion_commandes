@@ -109,6 +109,7 @@
                 {{ _self.lienMenu(path('app_commande_new', {carteId: carteNav.id}), 'cart-plus', 'Saisie commande', routeSaisie) }}
                 {{ _self.lienMenu(path('app_production_index', {carteId: carteNav.id}), 'utensils', 'Production', route == 'app_production_index') }}
                 {{ _self.lienMenu(path('app_retrait_index', {carteId: carteNav.id}), 'bag-shopping', 'Retraits', route == 'app_retrait_index') }}
+                {{ _self.lienMenu(path('app_affluence_index', {carteId: carteNav.id}), 'clock', 'Affluence', route == 'app_affluence_index') }}
                 {{ _self.lienMenu(path('app_commande_etiquettes', {carteId: carteNav.id}), 'print', 'Étiquettes', route starts with 'app_commande_etiquettes') }}
                 {% if is_granted('ROLE_ADMIN') %}
                 {{ _self.lienMenu(path('app_produit_index', {carteId: carteNav.id}), 'box-open', 'Produits', route starts with 'app_produit') }}

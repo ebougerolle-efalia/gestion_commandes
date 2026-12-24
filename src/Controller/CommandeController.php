@@ -382,7 +382,7 @@ class CommandeController extends AbstractController
         return new JsonResponse([
             'ok' => true,
             'retiree' => $commande->isRetiree(),
-            'retireeLe' => $commande->getRetireeLe()?->format('d/m/Y'),
+            'retireeLe' => $commande->getRetireeLeTexte(),
             'reste' => $commande->getReste(),
             'nbAPeser' => $commande->getNbAPeser(),
         ]);

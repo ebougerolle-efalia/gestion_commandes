@@ -12,6 +12,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_commande_numero', columns: ['numero'])]
 class Commande
 {
+    /** Fuseau du magasin (le serveur peut être réglé sur un autre) */
+    public const FUSEAU = 'Europe/Paris';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -118,6 +121,14 @@ class Commande
     public function setLieuRetrait(?LieuRetrait $v): self { $this->lieuRetrait = $v; return $this; }
 
     public function getRetireeLe(): ?\DateTimeInterface { return $this->retireeLe; }
+    /** Date et heure du retrait, à l'heure du magasin */
+    public function getRetireeLeLocale(): ?\DateTimeImmutable
+    {
+        return $this->retireeLe ? \DateTimeImmutable::createFromInterface($this->retireeLe)->setTimezone(new \DateTimeZone(self::FUSEAU)) : null;
+    }
+    /** Ex. « 24/12 à 10:42 » */
+    public function getRetireeLeTexte(): ?string { return $this->getRetireeLeLocale()?->format('d/m à H:i'); }
+
     public function isRetiree(): bool { return $this->retireeLe !== null; }
 
     /** Valide le retrait de toute la commande : ce qui est remis au client est forcément « Fait », et payé (voir getReste) */
