@@ -360,6 +360,30 @@ class CommandeController extends AbstractController
         return new JsonResponse(['numeroDevis' => $commande->getNumeroDevis()]);
     }
 
+    /** Valider (ou annuler) le retrait d'une commande entière (AJAX) */
+    #[Route('/api/commandes/{id}/retrait', name: 'app_commande_retrait', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function retrait(int $id, Request $request, CommandeRepository $repo, EntityManagerInterface $em): JsonResponse
+    {
+        $commande = $repo->find($id);
+        if (!$commande) {
+            return new JsonResponse(['error' => 'Commande non trouvée'], 404);
+        }
+
+        $data = json_decode($request->getContent(), true);
+        if (!is_bool($data['retiree'] ?? null)) {
+            return new JsonResponse(['error' => 'Paramètre « retiree » manquant'], 400);
+        }
+
+        $data['retiree'] ? $commande->validerRetrait() : $commande->annulerRetrait();
+        $em->flush();
+
+        return new JsonResponse([
+            'ok' => true,
+            'retiree' => $commande->isRetiree(),
+            'retireeLe' => $commande->getRetireeLe()?->format('d/m/Y'),
+        ]);
+    }
+
     /** Toggle production (AJAX) */
     #[Route('/api/production/{id}', name: 'app_production_toggle', methods: ['POST'])]
     public function toggleProduction(int $id, Request $request, EntityManagerInterface $em): JsonResponse

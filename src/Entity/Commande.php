@@ -45,6 +45,10 @@ class Commande
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?LieuRetrait $lieuRetrait = null;
 
+    /** Date à laquelle le client a retiré sa commande (null = pas encore retirée) */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $retireeLe = null;
+
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $commentaire = null;
 
@@ -111,6 +115,22 @@ class Commande
 
     public function getLieuRetrait(): ?LieuRetrait { return $this->lieuRetrait; }
     public function setLieuRetrait(?LieuRetrait $v): self { $this->lieuRetrait = $v; return $this; }
+
+    public function getRetireeLe(): ?\DateTimeInterface { return $this->retireeLe; }
+    public function isRetiree(): bool { return $this->retireeLe !== null; }
+
+    /** Valide le retrait de toute la commande : ce qui est remis au client est forcément « Fait » */
+    public function validerRetrait(): self
+    {
+        $this->retireeLe ??= new \DateTime();
+        foreach ($this->lignes as $ligne) {
+            $ligne->setProduitFait(true);
+        }
+        return $this;
+    }
+
+    /** Annule le retrait ; les produits restent « Fait » */
+    public function annulerRetrait(): self { $this->retireeLe = null; return $this; }
 
     public function getCommentaire(): ?string { return $this->commentaire; }
     public function setCommentaire(?string $v): self { $this->commentaire = $v; return $this; }

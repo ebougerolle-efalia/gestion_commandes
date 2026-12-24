@@ -29,6 +29,10 @@
     .production-badge:hover { background:#f9fafb; }
     .production-badge.fait { background:#16a34a; color:#fff; border-color:#16a34a; }
     .production-badge.fait:hover { background:#15803d; }
+    .retiree-badge[hidden] { display:none; }
+    .retrait-icone { color:#9ca3af; }
+    .retrait-icone:hover { color:#16a34a; background:#f0fdf4; }
+    .retrait-icone[aria-pressed="true"] { color:#16a34a; }
     .puce { display:inline-flex; align-items:center; gap:.35rem; height:2.25rem; padding:0 .8rem; border:1px solid #e5e7eb; border-radius:9999px; background:#fff; color:#4b5563; font-size:.8125rem; white-space:nowrap; cursor:pointer; transition:background-color .15s, border-color .15s; }
     .puce:hover { border-color:#93c5fd; }
     .puce[aria-pressed="true"] { background:#1c2434; border-color:#1c2434; color:#fff; font-weight:600; }
@@ -42,6 +46,9 @@
     {% elseif fait > 0 %}<span class="badge badge-alerte">{{ fait }}/{{ total }} faits</span>
     {% else %}<span class="badge badge-neutre">À faire · {{ total }}</span>{% endif %}
 {% endmacro %}
+
+{# Retrait : badge et bouton, mêmes rendus que majRetrait() en JS #}
+{% macro badgeRetiree(cmd) %}<span class="retiree-badge badge badge-succes" {{ cmd.retiree ? '' : 'hidden' }}><i class="fas fa-check text-[10px]"></i> <span class="retiree-texte">Retirée{{ cmd.retiree ? ' le ' ~ cmd.retireeLe|date('d/m/Y') }}</span></span>{% endmacro %}
 
 {% block body %}
 {% set totalCA = 0 %}{% set totalAcomptes = 0 %}
@@ -57,6 +64,7 @@
     <span><strong class="text-red-600 tabular-nums">{{ (totalCA - totalAcomptes)|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">à encaisser</span></span>
     {% if nbAPeser > 0 %}<span class="badge badge-alerte">{{ nbAPeser }} à peser</span>{% endif %}
     <span class="badge badge-succes">{{ nbPretes }} prête{{ nbPretes > 1 ? 's' }}</span>
+    {% if commandes|length > 0 %}<span><strong class="text-[#1c2434] tabular-nums" id="nbRetirees">{{ commandes|filter(c => c.retiree)|length }}</strong> <span class="text-gray-500">/ {{ commandes|length }} retirée{{ commandes|length > 1 ? 's' }}</span></span>{% endif %}
 </div>
 
 {# ===== Table Card ===== #}
@@ -111,6 +119,7 @@
         <button type="button" class="puce" data-filtre="statut" data-valeur="apeser" aria-pressed="false">À peser</button>
         <button type="button" class="puce" data-filtre="statut" data-valeur="nonsolde" aria-pressed="false">Non soldé</button>
         <button type="button" class="puce" data-filtre="statut" data-valeur="pasprete" aria-pressed="false">Pas prête</button>
+        <button type="button" class="puce" data-filtre="statut" data-valeur="aretirer" aria-pressed="false">À retirer</button>
         <button type="button" id="btnReinitFiltres" class="hidden flex-shrink-0 ml-1 text-sm text-blue-600 font-medium hover:underline whitespace-nowrap" onclick="reinitialiserFiltres()">Tout afficher</button>
     </div>
     {% endif %}
@@ -137,7 +146,7 @@
                 {% set pret = cmd.lignes|length > 0 and cmd.lignes|filter(l => not l.produitFait)|length == 0 %}
                 <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }} {{ cmd.lieuRetrait ? cmd.lieuRetrait.nom|lower }}"
                     data-date="{{ cmd.dateRetrait ? cmd.dateRetrait|date('Y-m-d') : 'aucune' }}" data-lieu="{{ cmd.lieuRetrait ? 'l' ~ cmd.lieuRetrait.id : 'aucun' }}"
-                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}">
+                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}" data-aretirer="{{ cmd.retiree ? 0 : 1 }}">
                     <td class="py-3.5 pl-5 pr-2">
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
@@ -148,6 +157,7 @@
                     <td class="py-3.5 px-3">
                         <span class="text-sm text-gray-700 font-medium">{{ cmd.nomClient }}</span>
                         <span class="md:hidden block text-xs text-gray-500 mt-0.5">{{ cmd.dateRetrait ? jours[cmd.dateRetrait|date('w')] ~ ' ' ~ cmd.dateRetrait|date('d/m') : 'Sans date' }}{{ cmd.creneauRetrait ? ' · ' ~ cmd.creneauRetrait }}{{ cmd.lieuRetrait ? ' · ' ~ cmd.lieuRetrait.nom }}</span>
+                        <span class="md:hidden">{{ _self.badgeRetiree(cmd) }}</span>
                     </td>
                     <td class="py-3.5 px-3 hidden xl:table-cell whitespace-nowrap">
                         <a href="tel:{{ cmd.telephone }}" class="text-sm text-blue-500 hover:text-blue-700">{{ cmd.telephone }}</a>
@@ -171,12 +181,15 @@
                             <span class="text-sm text-gray-700 whitespace-nowrap">{{ cmd.dateRetrait|date('d/m/Y') }}</span>{% if cmd.creneauRetrait %} <span class="text-[13px] text-gray-500 whitespace-nowrap">· {{ cmd.creneauRetrait }}</span>{% endif %}
                         {% elseif not cmd.lieuRetrait %}<span class="text-gray-300">—</span>{% endif %}
                         {% if cmd.lieuRetrait %}<span class="block text-[13px] text-gray-600 leading-snug"><i class="fas fa-map-marker-alt mr-1 text-gray-400"></i>{{ cmd.lieuRetrait.nom }}</span>{% endif %}
+                        {{ _self.badgeRetiree(cmd) }}
                     </td>
                     <td class="py-3.5 px-3 text-center hidden lg:table-cell" id="prod-{{ cmd.id }}">
                         {{ _self.badgeProduction(cmd.lignes|filter(l => l.produitFait)|length, cmd.lignes|length) }}
                     </td>
                     <td class="py-3.5 px-3 pr-5 text-center hidden sm:table-cell" onclick="event.stopPropagation()">
                         <div class="inline-flex items-center gap-1">
+                            {% set titreRetrait = cmd.retiree ? 'Annuler le retrait' : 'Valider le retrait' %}
+                            <button type="button" class="retrait-btn retrait-icone w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors" data-commande-id="{{ cmd.id }}" aria-pressed="{{ cmd.retiree ? 'true' : 'false' }}" title="{{ titreRetrait }}" aria-label="{{ titreRetrait }}"><i class="fas fa-circle-check text-sm"></i></button>
                             <a href="{{ path('app_commande_edit', {carteId: carte.id, id: cmd.id}) }}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors" title="Modifier"><i class="fas fa-pencil-alt text-xs"></i></a>
                             <a href="{{ path('app_commande_pdf', {carteId: carte.id, id: cmd.id}) }}" target="_blank" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" title="PDF"><i class="fas fa-file-pdf text-xs"></i></a>
                             <button onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}', {{ cmd.numero|json_encode }})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Supprimer"><i class="fas fa-trash text-xs"></i></button>
@@ -198,6 +211,7 @@
                                 <span class="sm:hidden">Total : {{ cmd.total|number_format(2, ',', ' ') }} €</span>
                                 <span>Acompte : {{ cmd.acompte|number_format(2, ',', ' ') }} €</span>
                             </p>
+                            <button type="button" class="retrait-btn btn {{ cmd.retiree ? 'btn-secondary' : 'btn-primary' }} w-full sm:w-auto mb-3" data-commande-id="{{ cmd.id }}" aria-pressed="{{ cmd.retiree ? 'true' : 'false' }}"><i class="fas fa-circle-check text-xs"></i> <span class="retrait-libelle">{{ cmd.retiree ? 'Annuler le retrait' : 'Valider le retrait' }}</span></button>
                             {% if cmd.commentaire %}<p class="text-sm text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3"><i class="fas fa-comment-alt mr-1.5 text-amber-500"></i>{{ cmd.commentaire }}</p>{% endif %}
                             <table class="w-full text-sm">
                                 <thead><tr class="text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200/60"><th class="pb-2 text-left font-medium">Produit</th><th class="pb-2 text-center font-medium w-36">Qté / Poids</th><th class="pb-2 text-right font-medium w-24 hidden md:table-cell">P.U.</th><th class="pb-2 text-right font-medium w-28">Montant</th><th class="pb-2 text-center font-medium w-28">Production</th></tr></thead>
@@ -493,19 +507,80 @@ document.querySelectorAll('.production-badge').forEach(btn => {
             alert("L'état « Fait » n'a pas pu être enregistré (connexion perdue, ou commande modifiée entre-temps). Rechargez la page puis recommencez.");
             return;
         }
-        this.dataset.fait = fait ? '0' : '1';
-        this.classList.toggle('fait', !fait);
-        this.textContent = fait ? 'À faire' : '✓ Fait';
-        this.setAttribute('aria-pressed', fait ? 'false' : 'true');
-        const detailRow = this.closest('.detail-row');
-        const cmdRow = detailRow.previousElementSibling;
-        const badges = detailRow.querySelectorAll('.production-badge');
-        const total = badges.length, done = [...badges].filter(b => b.dataset.fait === '1').length;
-        const prod = cmdRow.querySelector('[id^="prod-"]');
-        if (prod) prod.innerHTML = badgeProduction(done, total);
-        cmdRow.dataset.pasprete = done === total ? '0' : '1';
+        afficherFait(this, !fait);
+        majProduction(this.closest('.detail-row'));
     });
 });
+function afficherFait(btn, fait) {
+    btn.dataset.fait = fait ? '1' : '0';
+    btn.classList.toggle('fait', fait);
+    btn.textContent = fait ? '✓ Fait' : 'À faire';
+    btn.setAttribute('aria-pressed', fait ? 'true' : 'false');
+}
+function majProduction(detailRow) {
+    const cmdRow = detailRow.previousElementSibling;
+    const badges = detailRow.querySelectorAll('.production-badge');
+    const total = badges.length, done = [...badges].filter(b => b.dataset.fait === '1').length;
+    const prod = cmdRow.querySelector('[id^="prod-"]');
+    if (prod) prod.innerHTML = badgeProduction(done, total);
+    cmdRow.dataset.pasprete = total > 0 && done === total ? '0' : '1';
+}
+
+// ===== RETRAIT (commande entière) =====
+document.querySelectorAll('.retrait-btn').forEach(btn => {
+    btn.addEventListener('click', async function(e) {
+        e.stopPropagation();
+        const id = this.dataset.commandeId;
+        const detailRow = document.getElementById('detail-' + id), cmdRow = detailRow.previousElementSibling;
+        const retiree = cmdRow.dataset.aretirer === '1';   // état demandé
+        if (retiree) {
+            // Un clic suffit, sauf si quelque chose semble oublié
+            const alertes = [];
+            if (cmdRow.dataset.apeser === '1') alertes.push('- des produits ne sont pas encore pesés (total provisoire)');
+            if (cmdRow.dataset.pasprete === '1') alertes.push('- des produits sont encore « À faire » (ils passeront à « Fait »)');
+            if (alertes.length && !confirm('Valider quand même le retrait ?\n\n' + alertes.join('\n'))) return;
+        } else if (!confirm('Annuler le retrait de cette commande ?')) return;
+
+        const boutons = [...document.querySelectorAll(`.retrait-btn[data-commande-id="${id}"]`)];
+        boutons.forEach(b => b.disabled = true);
+        try {
+            const resp = await fetch(`/api/commandes/${id}/retrait`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({retiree}) });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            majRetrait(cmdRow, detailRow, boutons, data);
+        } catch (err) {
+            console.error(err);
+            alert("Le retrait n'a pas pu être enregistré (connexion perdue, ou commande supprimée entre-temps). Rechargez la page puis recommencez.");
+        } finally {
+            boutons.forEach(b => b.disabled = false);
+        }
+    });
+});
+function majRetrait(cmdRow, detailRow, boutons, data) {
+    cmdRow.dataset.aretirer = data.retiree ? '0' : '1';
+    cmdRow.querySelectorAll('.retiree-badge').forEach(b => {
+        b.hidden = !data.retiree;
+        b.querySelector('.retiree-texte').textContent = 'Retirée' + (data.retiree ? ' le ' + data.retireeLe : '');
+    });
+    const libelle = data.retiree ? 'Annuler le retrait' : 'Valider le retrait';
+    boutons.forEach(b => {
+        b.setAttribute('aria-pressed', data.retiree ? 'true' : 'false');
+        const texte = b.querySelector('.retrait-libelle');
+        if (texte) {
+            texte.textContent = libelle;
+            b.classList.toggle('btn-primary', !data.retiree);
+            b.classList.toggle('btn-secondary', data.retiree);
+        } else {
+            b.title = libelle;
+            b.setAttribute('aria-label', libelle);
+        }
+    });
+    if (data.retiree) {
+        detailRow.querySelectorAll('.production-badge').forEach(b => afficherFait(b, true));
+        majProduction(detailRow);
+    }
+    document.getElementById('nbRetirees').textContent = allEntries.filter(r => r.dataset.aretirer === '0').length;
+}
 
 // Mêmes rendus que les macros Twig badgeReste / badgeProduction
 const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
