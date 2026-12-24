@@ -108,6 +108,7 @@ gestion_commandes/
 ### Production et retraits
 - **Production** : par produit, « Tout marquer fait » en une fois, ou commande par commande
 - **Retraits** : une fiche par commande (retraits du jour par défaut), validation en un clic
+- **Affluence** : retraits prévus par plage horaire (heure creuse à conseiller) et retraits effectués, à l'échelle de 15 min à un jour
 
 ### Commandes
 - **DataTable** : pagination, sélecteur par page (5/10/15/25/50), recherche temps réel

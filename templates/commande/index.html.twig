@@ -48,7 +48,7 @@
 {% endmacro %}
 
 {# Retrait : badge et bouton, mêmes rendus que majRetrait() en JS #}
-{% macro badgeRetiree(cmd) %}<span class="retiree-badge badge badge-succes" {{ cmd.retiree ? '' : 'hidden' }}><i class="fas fa-check text-[10px]"></i> <span class="retiree-texte">Retirée{{ cmd.retiree ? ' le ' ~ cmd.retireeLe|date('d/m/Y') }}</span></span>{% endmacro %}
+{% macro badgeRetiree(cmd) %}<span class="retiree-badge badge badge-succes" {{ cmd.retiree ? '' : 'hidden' }}><i class="fas fa-check text-[10px]"></i> <span class="retiree-texte">Retirée{{ cmd.retiree ? ' le ' ~ cmd.retireeLeTexte }}</span></span>{% endmacro %}
 
 {% block body %}
 {% set totalCA = 0 %}{% set totalAcomptes = 0 %}{% set totalReste = 0 %}

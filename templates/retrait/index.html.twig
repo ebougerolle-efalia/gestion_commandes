@@ -65,7 +65,7 @@
         </div>
         <button type="button" class="valider btn btn-valider w-full mt-4 min-h-12 text-base font-semibold" {{ cmd.retiree ? 'hidden' : '' }}><i class="fas fa-check"></i> Valider le retrait</button>
         <div class="deja mt-4 flex items-center justify-between gap-3" {{ cmd.retiree ? '' : 'hidden' }}>
-            <span class="badge badge-succes"><i class="fas fa-check text-[10px]"></i> <span class="deja-texte">Retirée{{ cmd.retiree ? ' le ' ~ cmd.retireeLe|date('d/m/Y') }}</span></span>
+            <span class="badge badge-succes"><i class="fas fa-check text-[10px]"></i> <span class="deja-texte">Retirée{{ cmd.retiree ? ' le ' ~ cmd.retireeLeTexte }}</span></span>
             <button type="button" class="annuler btn btn-ghost">Annuler le retrait</button>
         </div>
     </article>
