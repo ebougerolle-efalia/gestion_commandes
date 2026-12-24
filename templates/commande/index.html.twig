@@ -211,7 +211,6 @@
                                 <span class="sm:hidden">Total : {{ cmd.total|number_format(2, ',', ' ') }} €</span>
                                 <span>Acompte : {{ cmd.acompte|number_format(2, ',', ' ') }} €</span>
                             </p>
-                            <button type="button" class="retrait-btn btn {{ cmd.retiree ? 'btn-secondary' : 'btn-primary' }} w-full sm:w-auto mb-3" data-commande-id="{{ cmd.id }}" aria-pressed="{{ cmd.retiree ? 'true' : 'false' }}"><i class="fas fa-circle-check text-xs"></i> <span class="retrait-libelle">{{ cmd.retiree ? 'Annuler le retrait' : 'Valider le retrait' }}</span></button>
                             {% if cmd.commentaire %}<p class="text-sm text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3"><i class="fas fa-comment-alt mr-1.5 text-amber-500"></i>{{ cmd.commentaire }}</p>{% endif %}
                             <table class="w-full text-sm">
                                 <thead><tr class="text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200/60"><th class="pb-2 text-left font-medium">Produit</th><th class="pb-2 text-center font-medium w-36">Qté / Poids</th><th class="pb-2 text-right font-medium w-24 hidden md:table-cell">P.U.</th><th class="pb-2 text-right font-medium w-28">Montant</th><th class="pb-2 text-center font-medium w-28">Production</th></tr></thead>
@@ -219,7 +218,7 @@
                                 {% for ligne in cmd.lignes %}
                                 <tr class="group/line" id="ligne-row-{{ ligne.id }}">
                                     <td class="py-2.5 text-gray-700 pr-3">
-                                        {{ ligne.produitNom }}
+                                        <label class="inline-flex items-center gap-2.5 min-h-10 cursor-pointer" title="Cocher quand le produit est remis au client"><input type="checkbox" class="pointer w-5 h-5 flex-shrink-0 accent-green-600" value="{{ ligne.id }}" aria-label="{{ ligne.produitNom }} remis au client" {{ cmd.retiree ? 'checked disabled' }}><span>{{ ligne.produitNom }}</span></label>
                                         {% if ligne.aPeser %}<span class="ml-1.5 badge badge-alerte text-[11px] py-0">À peser</span>{% endif %}
                                         {% if ligne.commentaire %}<br><span class="text-[13px] text-gray-600">→ {{ ligne.commentaire }}</span>{% endif %}
                                     </td>
@@ -254,6 +253,7 @@
                                 {% endfor %}
                                 </tbody>
                             </table>
+                            <button type="button" class="retrait-btn btn {{ cmd.retiree ? 'btn-secondary' : 'btn-primary' }} w-full sm:w-auto mt-3" data-commande-id="{{ cmd.id }}" aria-pressed="{{ cmd.retiree ? 'true' : 'false' }}"><i class="fas fa-circle-check text-xs"></i> <span class="retrait-libelle">{{ cmd.retiree ? 'Annuler le retrait' : 'Valider le retrait' }}</span></button>
                         </div>
                     </td>
                 </tr>
@@ -554,6 +554,38 @@ function majProduction(detailRow) {
 }
 
 // ===== RETRAIT (commande entière) =====
+// Chaque produit remis est coché avant de pouvoir valider. Pointage gardé dans l'onglet, commun avec la page Retraits.
+const clePointage = detailRow => 'pointage-' + detailRow.id.slice('detail-'.length);
+const casesPointage = detailRow => [...detailRow.querySelectorAll('.pointer')];
+const pointageComplet = detailRow => casesPointage(detailRow).every(c => c.checked);
+function majBoutonsRetrait(detailRow) {
+    const cmdRow = detailRow.previousElementSibling, retiree = cmdRow.dataset.aretirer === '0';
+    const cases = casesPointage(detailRow), complet = pointageComplet(detailRow);
+    const icone = cmdRow.querySelector('.retrait-btn'), bouton = detailRow.querySelector('.retrait-btn');
+    const libelle = retiree ? 'Annuler le retrait' : complet ? 'Valider le retrait' : `Cochez chaque produit remis (${cases.filter(c => c.checked).length}/${cases.length})`;
+    [icone, bouton].forEach(b => b.setAttribute('aria-pressed', retiree ? 'true' : 'false'));
+    icone.title = libelle;
+    icone.setAttribute('aria-label', libelle);
+    bouton.querySelector('.retrait-libelle').textContent = libelle;
+    bouton.classList.toggle('btn-primary', !retiree);
+    bouton.classList.toggle('btn-secondary', retiree);
+    bouton.disabled = !retiree && !complet;
+}
+function pointer(detailRow, coches, bloque) {
+    casesPointage(detailRow).forEach(c => { c.checked = coches === true || (Array.isArray(coches) && coches.includes(c.value)); c.disabled = bloque; });
+    majBoutonsRetrait(detailRow);
+}
+document.querySelectorAll('.detail-row').forEach(d => {
+    const retiree = d.previousElementSibling.dataset.aretirer === '0';
+    let coches = [];
+    try { coches = JSON.parse(sessionStorage.getItem(clePointage(d)) || '[]'); } catch (e) {}
+    pointer(d, retiree || coches, retiree);
+    d.addEventListener('change', e => {
+        if (!e.target.matches('.pointer')) return;
+        sessionStorage.setItem(clePointage(d), JSON.stringify(casesPointage(d).filter(c => c.checked).map(c => c.value)));
+        majBoutonsRetrait(d);
+    });
+});
 document.querySelectorAll('.retrait-btn').forEach(btn => {
     btn.addEventListener('click', async function(e) {
         e.stopPropagation();
@@ -561,11 +593,16 @@ document.querySelectorAll('.retrait-btn').forEach(btn => {
         const detailRow = document.getElementById('detail-' + id), cmdRow = detailRow.previousElementSibling;
         const retiree = cmdRow.dataset.aretirer === '1';   // état demandé
         if (retiree) {
-            // Un clic suffit, sauf si quelque chose semble oublié
-            const alertes = [];
-            if (cmdRow.dataset.apeser === '1') alertes.push('- des produits ne sont pas encore pesés : le montant à encaisser est provisoire');
-            if (cmdRow.dataset.pasprete === '1') alertes.push('- des produits sont encore « À faire » (ils passeront à « Fait »)');
-            if (alertes.length && !confirm('Valider quand même le retrait ?\n\n' + alertes.join('\n'))) return;
+            if (!pointageComplet(detailRow)) {
+                // Coche de la liste : ouvrir la commande pour pointer les produits
+                detailRow.style.display = '';
+                cmdRow.querySelector('.chevron-icon').classList.add('open');
+                casesPointage(detailRow).find(c => !c.checked).focus({ preventScroll: true });
+                cmdRow.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                return;
+            }
+            // Pas d'alerte pour les produits « À faire » : ils viennent d'être cochés un par un
+            if (cmdRow.dataset.apeser === '1' && !confirm('Valider quand même le retrait ?\n\nDes produits ne sont pas encore pesés : le montant à encaisser est provisoire.')) return;
         } else if (!confirm('Annuler le retrait de cette commande ?')) return;
 
         const boutons = [...document.querySelectorAll(`.retrait-btn[data-commande-id="${id}"]`)];
@@ -574,12 +611,13 @@ document.querySelectorAll('.retrait-btn').forEach(btn => {
             const resp = await fetch(`/api/commandes/${id}/retrait`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({retiree}) });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
-            majRetrait(cmdRow, detailRow, boutons, data);
+            majRetrait(cmdRow, detailRow, data);
         } catch (err) {
             console.error(err);
             alert("Le retrait n'a pas pu être enregistré (connexion perdue, ou commande supprimée entre-temps). Rechargez la page puis recommencez.");
         } finally {
             boutons.forEach(b => b.disabled = false);
+            majBoutonsRetrait(detailRow);
         }
     });
 });
@@ -590,26 +628,16 @@ function majPaiement(cmdRow, data) {
     cmdRow.dataset.nonsolde = data.nbAPeser > 0 || data.reste > 0 ? '1' : '0';
     majIndicateurs();
 }
-function majRetrait(cmdRow, detailRow, boutons, data) {
+function majRetrait(cmdRow, detailRow, data) {
     cmdRow.dataset.aretirer = data.retiree ? '0' : '1';
     cmdRow.querySelectorAll('.retiree-badge').forEach(b => {
         b.hidden = !data.retiree;
         b.querySelector('.retiree-texte').textContent = 'Retirée' + (data.retiree ? ' le ' + data.retireeLe : '');
     });
     majPaiement(cmdRow, data);
-    const libelle = data.retiree ? 'Annuler le retrait' : 'Valider le retrait';
-    boutons.forEach(b => {
-        b.setAttribute('aria-pressed', data.retiree ? 'true' : 'false');
-        const texte = b.querySelector('.retrait-libelle');
-        if (texte) {
-            texte.textContent = libelle;
-            b.classList.toggle('btn-primary', !data.retiree);
-            b.classList.toggle('btn-secondary', data.retiree);
-        } else {
-            b.title = libelle;
-            b.setAttribute('aria-label', libelle);
-        }
-    });
+    // Retrait annulé : le pointage est à refaire
+    sessionStorage.removeItem(clePointage(detailRow));
+    pointer(detailRow, data.retiree, data.retiree);
     if (data.retiree) {
         detailRow.querySelectorAll('.production-badge').forEach(b => afficherFait(b, true));
         majProduction(detailRow);
