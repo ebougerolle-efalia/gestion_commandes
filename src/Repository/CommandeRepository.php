@@ -33,18 +33,25 @@ class CommandeRepository extends ServiceEntityRepository
     {
         $prefix = $carte->getPrefix();
 
-        $last = $this->createQueryBuilder('c')
+        // Plus grand numéro déjà attribué sur la carte (quel que soit le préfixe :
+        // une carte renommée garde ses anciens numéros), puis +1.
+        $numeros = $this->createQueryBuilder('c')
+            ->select('c.numero')
             ->where('c.carte = :carte')
             ->setParameter('carte', $carte)
-            ->orderBy('c.id', 'DESC')
-            ->setMaxResults(1)
             ->getQuery()
-            ->getOneOrNullResult();
+            ->getSingleColumnResult();
 
-        if ($last && preg_match('/-(\d+)$/', $last->getNumero(), $m)) {
-            $next = (int) $m[1] + 1;
-        } else {
-            $next = 1;
+        $next = 1;
+        foreach ($numeros as $numero) {
+            if (preg_match('/-(\d+)$/', (string) $numero, $m)) {
+                $next = max($next, (int) $m[1] + 1);
+            }
+        }
+
+        // Le numéro est unique dans toute la base : éviter une collision avec une autre carte de même préfixe
+        while ($this->findOneBy(['numero' => sprintf('%s-%03d', $prefix, $next)]) !== null) {
+            $next++;
         }
 
         return sprintf('%s-%03d', $prefix, $next);
@@ -69,60 +76,259 @@ class CommandeRepository extends ServiceEntityRepository
         return 1;
     }
 
-    /** Statistiques pour une carte */
-    public function getStats(Carte $carte): array
+    /** Valeur de filtre pour « commandes sans date » / « sans lieu » */
+    public const FILTRE_AUCUN = 'aucun';
+
+    /**
+     * Conditions SQL (sur l'alias « c » de commandes) pour les filtres date / lieu de retrait.
+     * Filtre vide = pas de filtre ; FILTRE_AUCUN = commandes sans date / sans lieu.
+     *
+     * @param array{date?: string, lieu?: string} $filtres
+     * @return array{0: string, 1: list<mixed>} [« AND ... », paramètres]
+     */
+    private function conditionsFiltres(array $filtres): array
+    {
+        $sql = '';
+        $params = [];
+
+        $date = $filtres['date'] ?? '';
+        if ($date === self::FILTRE_AUCUN) {
+            $sql .= ' AND c.date_retrait IS NULL';
+        } elseif ($date !== '') {
+            $sql .= ' AND c.date_retrait = ?';
+            $params[] = $date;
+        }
+
+        $lieu = $filtres['lieu'] ?? '';
+        if ($lieu === self::FILTRE_AUCUN) {
+            $sql .= ' AND c.lieu_retrait_id IS NULL';
+        } elseif ($lieu !== '') {
+            $sql .= ' AND c.lieu_retrait_id = ?';
+            $params[] = (int) $lieu;
+        }
+
+        return [$sql, $params];
+    }
+
+    /**
+     * Statistiques pour une carte, éventuellement filtrées par date / lieu de retrait.
+     *
+     * Le décompte par produit donne, pour chaque produit :
+     *  - quantite : le total (parts pour les produits à peser ; kg demandés pour ceux commandés au poids,
+     *    ou kg pesés si le poids demandé n'est pas connu, 0 tant qu'ils ne sont pas pesés ;
+     *    sinon quantité dans l'unité du produit)
+     *  - parDate  : quantité par date de retrait ('Y-m-d', ou FILTRE_AUCUN pour les commandes sans date)
+     *  - quantiteFaite / reste : quantité déjà marquée « Fait » et ce qu'il reste à produire
+     *  - nbLignes / nbFaites : nombre de commandes concernées / déjà faites
+     *  - categorie, categorieOrdre : catégorie du produit sur la carte (null si aucune)
+     *  - detail   : [[nombre de commandes, quantité], ...] du plus gros au plus petit (ex. 3×6)
+     *  - commandes : les lignes concernées (n°, client, quantité, date, lieu, fait)
+     *
+     * « parCategorie » regroupe le même décompte par catégorie, dans l'ordre des catégories de la carte.
+     * « dates » liste les dates de retrait présentes (colonnes du décompte).
+     *
+     * @param array{date?: string, lieu?: string} $filtres
+     */
+    public function getStats(Carte $carte, array $filtres = []): array
     {
         $conn = $this->getEntityManager()->getConnection();
+        [$where, $params] = $this->conditionsFiltres($filtres);
 
         $row = $conn->executeQuery(
-            'SELECT COUNT(*) as total_commandes, COALESCE(SUM(total), 0) as chiffre_affaires, COALESCE(SUM(acompte), 0) as total_acomptes FROM commandes WHERE carte_id = ?',
-            [$carte->getId()]
+            "SELECT COUNT(*) as total_commandes, COALESCE(SUM(total), 0) as chiffre_affaires, COALESCE(SUM(acompte), 0) as total_acomptes,
+                    COALESCE(SUM(CASE WHEN retiree_le IS NULL THEN total - acompte ELSE 0 END), 0) as reste_a_encaisser
+             FROM commandes c WHERE c.carte_id = ? $where",
+            [$carte->getId(), ...$params]
         )->fetchAssociative();
 
-        // Produits à peser : décompte en poids demandé (kg) s'ils sont commandés au poids,
-        // sinon en parts commandées ; autres produits : en quantité/unité.
-        $decompte = $conn->executeQuery(
-            "SELECT lc.produit_nom,
-                    ROUND(SUM(CASE
-                        WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 THEN lc.poids_commande / 1000.0
-                        WHEN lc.a_peser = 1 THEN lc.nombre_parts
-                        ELSE lc.quantite END), 3) as quantite,
-                    CASE
-                        WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 THEN 'kg'
-                        WHEN lc.a_peser = 1 THEN 'parts'
-                        ELSE lc.unite END as unite
+        // Produits à peser : décompte en parts commandées ; commandés au poids : en kg demandés
+        // (poids_commande est en grammes), ou en kg pesés si le poids demandé n'est pas connu (0 part).
+        // Sinon en quantité/unité. La catégorie vient du produit de la carte (même code).
+        $lignes = $conn->executeQuery(
+            "SELECT lc.produit_code, lc.produit_nom, lc.produit_fait,
+                    CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 AND lc.poids_commande > 0 THEN lc.poids_commande / 1000.0
+                         WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN lc.nombre_parts
+                         ELSE lc.quantite END as quantite,
+                    CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN 'parts'
+                         WHEN lc.a_peser = 1 THEN 'kg'
+                         ELSE lc.unite END as unite,
+                    c.id as commande_id, c.numero, c.nom_client, c.date_retrait, l.nom as lieu,
+                    cat.nom as categorie, cat.ordre as categorie_ordre
              FROM lignes_commande lc
              JOIN commandes c ON lc.commande_id = c.id
-             WHERE c.carte_id = ?
-             GROUP BY lc.produit_code, lc.produit_nom, (CASE
-                        WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 THEN 'kg'
-                        WHEN lc.a_peser = 1 THEN 'parts'
-                        ELSE lc.unite END)
-             ORDER BY quantite DESC",
-            [$carte->getId()]
+             LEFT JOIN lieux_retrait l ON l.id = c.lieu_retrait_id
+             LEFT JOIN produits p ON p.code = lc.produit_code AND p.carte_id = c.carte_id
+             LEFT JOIN categories cat ON cat.id = p.categorie_id
+             WHERE c.carte_id = ? $where
+             ORDER BY c.numero",
+            [$carte->getId(), ...$params]
         )->fetchAllAssociative();
+
+        $decompte = [];
+        $dates = [];
+        foreach ($lignes as $l) {
+            $cle = $l['produit_code'] . '|' . $l['produit_nom'] . '|' . $l['unite'];
+            $q = round((float) $l['quantite'], 3);
+            $jour = $l['date_retrait'] ? substr($l['date_retrait'], 0, 10) : self::FILTRE_AUCUN;
+            $dates[$jour] = true;
+            $fait = (bool) $l['produit_fait'];
+            $decompte[$cle] ??= [
+                'produit_nom' => $l['produit_nom'], 'unite' => $l['unite'],
+                'categorie' => $l['categorie'], 'categorieOrdre' => $l['categorie'] !== null ? (int) $l['categorie_ordre'] : PHP_INT_MAX,
+                'quantite' => 0.0, 'quantiteFaite' => 0.0, 'nbLignes' => 0, 'nbFaites' => 0,
+                'parDate' => [], 'parQuantite' => [], 'commandes' => [],
+            ];
+            $d = &$decompte[$cle];
+            $d['quantite'] += $q;
+            $d['parDate'][$jour] = ($d['parDate'][$jour] ?? 0) + $q;
+            $d['nbLignes']++;
+            if ($fait) {
+                $d['quantiteFaite'] += $q;
+                $d['nbFaites']++;
+            }
+            $d['parQuantite'][(string) $q] = ($d['parQuantite'][(string) $q] ?? 0) + 1;
+            $d['commandes'][] = $l;
+            unset($d);
+        }
+        foreach ($decompte as &$d) {
+            // Arrondis : 0,6 + 0,3 + 0,3 = 1,2 et non 1,2000000000000002
+            $d['quantite'] = round($d['quantite'], 3);
+            $d['quantiteFaite'] = round($d['quantiteFaite'], 3);
+            $d['reste'] = round($d['quantite'] - $d['quantiteFaite'], 3);
+            $d['parDate'] = array_map(fn ($v) => round($v, 3), $d['parDate']);
+            krsort($d['parQuantite'], SORT_NUMERIC);
+            $d['detail'] = array_map(fn ($q, $nb) => [$nb, (float) $q], array_keys($d['parQuantite']), $d['parQuantite']);
+            unset($d['parQuantite']);
+            // Commandes de la plus grosse quantité à la plus petite
+            usort($d['commandes'], fn ($a, $b) => [(float) $b['quantite'], $a['numero']] <=> [(float) $a['quantite'], $b['numero']]);
+        }
+        unset($d);
+        usort($decompte, fn ($a, $b) => $b['quantite'] <=> $a['quantite']);
+
+        // Même décompte par catégorie (ordre de la carte, « Sans catégorie » à la fin)
+        $parCategorie = [];
+        foreach ($decompte as $d) {
+            $parCategorie[$d['categorie'] ?? ''] ??= ['nom' => $d['categorie'] ?? 'Sans catégorie', 'ordre' => $d['categorieOrdre'], 'produits' => []];
+            $parCategorie[$d['categorie'] ?? '']['produits'][] = $d;
+        }
+        uasort($parCategorie, fn ($a, $b) => [$a['ordre'], $a['nom']] <=> [$b['ordre'], $b['nom']]);
+
+        // Colonnes de dates : dans l'ordre, « sans date » à la fin
+        $dates = array_keys($dates);
+        usort($dates, fn ($a, $b) => [$a === self::FILTRE_AUCUN, $a] <=> [$b === self::FILTRE_AUCUN, $b]);
+
+        $nbLignes = array_sum(array_column($decompte, 'nbLignes'));
+        $nbFaites = array_sum(array_column($decompte, 'nbFaites'));
 
         return [
             'totalCommandes' => (int) $row['total_commandes'],
             'chiffreAffaires' => (float) $row['chiffre_affaires'],
             'totalAcomptes' => (float) $row['total_acomptes'],
-            'resteAEncaisser' => (float) $row['chiffre_affaires'] - (float) $row['total_acomptes'],
+            'resteAEncaisser' => (float) $row['reste_a_encaisser'],   // commande retirée = soldée
             'decompte' => $decompte,
+            'parCategorie' => array_values($parCategorie),
+            'dates' => $dates,
+            'nbLignes' => $nbLignes,
+            'nbFaites' => $nbFaites,
         ];
     }
 
-    /** Stats par date de retrait */
-    public function getStatsParDate(Carte $carte): array
+    /**
+     * Chiffre d'affaires par lieu de retrait (mêmes filtres que getStats).
+     *
+     * @param array{date?: string, lieu?: string} $filtres
+     * @return list<array{lieu: ?string, nb_commandes: int, total: float}>
+     */
+    public function getCaParLieu(Carte $carte, array $filtres = []): array
+    {
+        [$where, $params] = $this->conditionsFiltres($filtres);
+
+        return $this->getEntityManager()->getConnection()->executeQuery(
+            "SELECT l.nom as lieu, COUNT(*) as nb_commandes, COALESCE(SUM(c.total), 0) as total
+             FROM commandes c LEFT JOIN lieux_retrait l ON l.id = c.lieu_retrait_id
+             WHERE c.carte_id = ? $where
+             GROUP BY c.lieu_retrait_id ORDER BY total DESC",
+            [$carte->getId(), ...$params]
+        )->fetchAllAssociative();
+    }
+
+    /**
+     * Chiffre d'affaires par catégorie de produit (mêmes filtres que getStats).
+     * Produits à peser : montant pesé seulement (rien tant que le poids n'est pas saisi), d'où « nbAPeser ».
+     *
+     * @param array{date?: string, lieu?: string} $filtres
+     * @return list<array{categorie: ?string, total: float, nb_a_peser: int}>
+     */
+    public function getCaParCategorie(Carte $carte, array $filtres = []): array
+    {
+        [$where, $params] = $this->conditionsFiltres($filtres);
+
+        return $this->getEntityManager()->getConnection()->executeQuery(
+            "SELECT cat.nom as categorie,
+                    ROUND(SUM(CASE WHEN lc.a_peser = 1 THEN lc.montant_pese ELSE ROUND(lc.quantite * lc.prix_unitaire, 2) END), 2) as total,
+                    SUM(CASE WHEN lc.a_peser = 1 AND lc.montant_pese <= 0 THEN 1 ELSE 0 END) as nb_a_peser
+             FROM lignes_commande lc
+             JOIN commandes c ON lc.commande_id = c.id
+             LEFT JOIN produits p ON p.code = lc.produit_code AND p.carte_id = c.carte_id
+             LEFT JOIN categories cat ON cat.id = p.categorie_id
+             WHERE c.carte_id = ? $where
+             GROUP BY cat.id ORDER BY total DESC",
+            [$carte->getId(), ...$params]
+        )->fetchAllAssociative();
+    }
+
+    /**
+     * Stats par date de retrait (mêmes filtres que getStats)
+     *
+     * @param array{date?: string, lieu?: string} $filtres
+     */
+    public function getStatsParDate(Carte $carte, array $filtres = []): array
+    {
+        $conn = $this->getEntityManager()->getConnection();
+        [$where, $params] = $this->conditionsFiltres($filtres);
+
+        return $conn->executeQuery(
+            "SELECT c.date_retrait, COUNT(*) as nb_commandes, SUM(c.total) as total
+             FROM commandes c
+             WHERE c.carte_id = ? AND c.date_retrait IS NOT NULL $where
+             GROUP BY c.date_retrait
+             ORDER BY c.date_retrait",
+            [$carte->getId(), ...$params]
+        )->fetchAllAssociative();
+    }
+
+    /**
+     * Valeurs proposées dans les filtres des statistiques, avec le nombre de commandes.
+     *
+     * @return array{dates: array<string, int>, sansDate: int, lieux: array<int, array{nom: string, nb: int}>, sansLieu: int}
+     */
+    public function getOptionsFiltres(Carte $carte): array
     {
         $conn = $this->getEntityManager()->getConnection();
 
-        return $conn->executeQuery(
-            'SELECT date_retrait, COUNT(*) as nb_commandes, SUM(total) as total
-             FROM commandes
-             WHERE carte_id = ? AND date_retrait IS NOT NULL
-             GROUP BY date_retrait
-             ORDER BY date_retrait',
-            [$carte->getId()]
-        )->fetchAllAssociative();
+        $dates = [];
+        $sansDate = 0;
+        foreach ($conn->executeQuery('SELECT date_retrait, COUNT(*) nb FROM commandes WHERE carte_id = ? GROUP BY date_retrait ORDER BY date_retrait', [$carte->getId()])->fetchAllAssociative() as $r) {
+            if ($r['date_retrait'] === null) {
+                $sansDate = (int) $r['nb'];
+            } else {
+                $dates[substr($r['date_retrait'], 0, 10)] = (int) $r['nb'];
+            }
+        }
+
+        $lieux = [];
+        $sansLieu = 0;
+        foreach ($conn->executeQuery(
+            'SELECT c.lieu_retrait_id id, l.nom, COUNT(*) nb FROM commandes c LEFT JOIN lieux_retrait l ON l.id = c.lieu_retrait_id
+             WHERE c.carte_id = ? GROUP BY c.lieu_retrait_id ORDER BY l.ordre, l.nom', [$carte->getId()]
+        )->fetchAllAssociative() as $r) {
+            if ($r['id'] === null) {
+                $sansLieu = (int) $r['nb'];
+            } else {
+                $lieux[(int) $r['id']] = ['nom' => $r['nom'], 'nb' => (int) $r['nb']];
+            }
+        }
+
+        return compact('dates', 'sansDate', 'lieux', 'sansLieu');
     }
 }

@@ -137,6 +137,7 @@ gestion_commandes/
 |-------|---------|-------------|
 | `/api/produits/recherche?q=...&carteId=...` | GET | Autocomplétion produits |
 | `/api/production/{ligneId}` | POST | Toggle production (fait/pas fait) |
+| `/api/commandes/{id}/retrait` | POST | Valider / annuler le retrait d'une commande entière (la solde) |
 | `/api/ligne/{ligneId}/poids` | POST | Mise à jour poids produit à peser |
 | `/api/commandes/{carteId}/devis/{id}` | POST | Générer numéro de devis |
 
@@ -193,7 +194,7 @@ cd /var/www/gestion_commandes
 ```
 
 Le script `deploy.sh` fait automatiquement :
-1. Sauvegarde la base SQLite (garde les 10 dernières dans `var/backups/`)
+1. Sauvegarde la base SQLite (garde les 10 dernières dans `var/backups/` ; les sauvegardes manuelles `bougerolle-avant-*.db` ne sont pas supprimées) et programme la sauvegarde quotidienne (`backup.sh`, 2h30, 30 jours conservés dans `var/backups/quotidien/`, journal dans `var/log/backup.log`)
 2. `git pull` depuis `origin/master`
 3. `composer install` (optimisé, sans dev)
 4. Migrations du schéma si nécessaire

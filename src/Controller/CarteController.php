@@ -63,16 +63,10 @@ class CarteController extends AbstractController
 
         $carte->setNom($nom);
 
-        // Renuméroter les commandes
-        $prefix = $carte->getPrefix();
-        $i = 1;
-        foreach ($carte->getCommandes() as $cmd) {
-            $cmd->setNumero(sprintf('%s-%03d', $prefix, $i));
-            $i++;
-        }
-
+        // Les commandes gardent leur numéro (déjà imprimé sur les fiches et étiquettes,
+        // communiqué aux clients). Les nouvelles prendront le nouveau préfixe.
         $em->flush();
-        $this->addFlash('success', sprintf('Carte renommée en "%s".', $nom));
+        $this->addFlash('success', sprintf('Carte renommée en "%s". Les numéros des commandes existantes sont conservés.', $nom));
 
         return $this->redirectToRoute('app_carte_index');
     }

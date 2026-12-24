@@ -1,80 +1,126 @@
 {% extends 'base.html.twig' %}
 {% block title %}{{ commande ? 'Modifier' : 'Nouvelle' }} commande{% endblock %}
 {% block page_title %}{{ commande ? 'Modifier ' ~ commande.numero : 'Nouvelle commande' }}{% endblock %}
-{% block page_actions %}<span class="bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-sm font-semibold">{{ prochainNumero }}</span>{% endblock %}
+{% block page_actions %}{% if not commande %}<span class="text-sm text-gray-500">N° attribué : <strong class="text-[#1c2434]">{{ prochainNumero }}</strong></span>{% endif %}{% endblock %}
+
+{% block stylesheets %}
+<style>
+    /* Choix en gros boutons (créneau, lieu, date) */
+    .choix { position:relative; display:inline-flex; align-items:center; gap:.4rem; min-height:44px; padding:0 1rem; border:1px solid #e5e7eb; border-radius:.625rem; background:#fff; color:#374151; font-size:.875rem; cursor:pointer; user-select:none; transition:background-color .15s, border-color .15s; }
+    .choix:hover { border-color:#93c5fd; background:#f8fafc; }
+    .choix input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+    .choix:has(input:checked), .choix[aria-pressed="true"] { background:#2563eb; border-color:#2563eb; color:#fff; font-weight:600; }
+    .choix:has(input:focus-visible) { outline:2px solid #3b82f6; outline-offset:2px; }
+    .resultat[aria-selected="true"] { background:#eff6ff; }
+</style>
+{% endblock %}
 
 {% block body %}
-<form method="post" id="commandeForm" class="h-full flex flex-col xl:flex-row gap-6 overflow-hidden">
-    {# Colonne gauche - scrollable #}
-    <div class="xl:flex-[2] overflow-y-auto space-y-6 pr-1">
-        {# Client card #}
+<form method="post" id="commandeForm" class="flex flex-col xl:flex-row xl:items-start gap-6">
+    {# Colonne gauche #}
+    <div class="xl:flex-[2] min-w-0 space-y-6">
+        {# Client #}
         <div class="rounded-2xl border border-gray-200 bg-white">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Client</h3></div>
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-user text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Client</h3></div>
             <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom <span class="text-red-400">*</span></label><input type="text" name="nom_client" required value="{{ commande ? commande.nomClient }}" placeholder="Nom et prénom" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
-                <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Téléphone <span class="text-red-400">*</span></label><input type="tel" name="telephone" required value="{{ commande ? commande.telephone }}" placeholder="06 00 00 00 00" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
-                <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Date de retrait</label><input type="date" name="date_retrait" value="{{ commande and commande.dateRetrait ? commande.dateRetrait|date('Y-m-d') }}" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"></div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Créneau</label><select name="creneau_retrait" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 bg-white"><option value="">—</option>{% for c in ['Matin','10h-12h','12h-14h','Après-midi','14h-16h','16h-18h','Soir'] %}<option {{ commande and commande.creneauRetrait == c ? 'selected' }}>{{ c }}</option>{% endfor %}</select></div>
-                    <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Acompte (€)</label><input type="number" name="acompte" step="0.01" min="0" value="{{ commande ? commande.acompte : 0 }}" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"></div>
-                </div>
-                <div class="md:col-span-2"><label class="block text-sm font-medium text-gray-600 mb-1.5">Commentaire</label><textarea name="commentaire" rows="2" placeholder="Notes, allergies…" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400 resize-none">{{ commande ? commande.commentaire }}</textarea></div>
+                <div><label for="nomClient" class="block text-sm font-medium text-gray-600 mb-1.5">Nom <span class="text-red-400">*</span></label><input type="text" id="nomClient" name="nom_client" required value="{{ commande ? commande.nomClient }}" placeholder="Nom et prénom" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+                <div><label for="telephone" class="block text-sm font-medium text-gray-600 mb-1.5">Téléphone <span class="text-red-400">*</span></label><input type="tel" id="telephone" name="telephone" required value="{{ commande ? commande.telephone }}" placeholder="06 00 00 00 00" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+            </div>
+        </div>
+
+        {# Retrait : gros boutons, plus rapides au toucher que des listes déroulantes #}
+        {% set dateActuelle = commande and commande.dateRetrait ? commande.dateRetrait|date('Y-m-d') : '' %}
+        {% set creneaux = ['Matin', 'Après-midi', 'Soir', '10h-12h', '12h-14h', '14h-16h', '16h-18h'] %}
+        {% if commande and commande.creneauRetrait and commande.creneauRetrait not in creneaux %}{% set creneaux = creneaux|merge([commande.creneauRetrait]) %}{% endif %}
+        {% set jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'] %}
+        <div class="rounded-2xl border border-gray-200 bg-white">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-calendar-day text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Retrait</h3></div>
+            <div class="p-6 space-y-5">
+                <fieldset>
+                    <legend class="block text-sm font-medium text-gray-600 mb-2">Date</legend>
+                    <div class="flex flex-wrap items-center gap-2">
+                        {% for d in datesRetrait %}
+                        <button type="button" class="choix choix-date" data-date="{{ d }}" aria-pressed="{{ d == dateActuelle ? 'true' : 'false' }}">{{ jours[d|date('w')] }} {{ d|date('d/m') }}</button>
+                        {% endfor %}
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-500">{% if datesRetrait|length %}<span>autre :</span>{% endif %}
+                            <input type="date" name="date_retrait" id="dateRetrait" value="{{ dateActuelle }}" aria-label="Date de retrait" class="rounded-lg border border-gray-200 px-3 h-11 text-sm text-gray-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                        </label>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend class="block text-sm font-medium text-gray-600 mb-2">Créneau <span class="font-normal text-gray-400">(cliquer à nouveau pour retirer)</span></legend>
+                    <div class="flex flex-wrap gap-2">
+                        {% for c in creneaux %}
+                        <label class="choix choix-decochable"><input type="radio" name="creneau_retrait" value="{{ c }}" {{ commande and commande.creneauRetrait == c ? 'checked' }}>{{ c }}</label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend class="block text-sm font-medium text-gray-600 mb-2">Lieu</legend>
+                    <div class="flex flex-wrap gap-2">
+                        {% for lieu in lieuxRetrait %}
+                        <label class="choix choix-decochable"><input type="radio" name="lieu_retrait_id" value="{{ lieu.id }}" {{ (commande ? (commande.lieuRetrait and commande.lieuRetrait.id == lieu.id) : lieu.parDefaut) ? 'checked' }}><i class="fas fa-map-marker-alt text-xs opacity-60"></i>{{ lieu.nom }}{{ not lieu.actif ? ' (inactif)' }}</label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
             </div>
         </div>
 
         {# Search product #}
         <div class="rounded-2xl border border-gray-200 bg-white">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Ajouter un produit</h3></div>
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-magnifying-glass text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Ajouter un produit</h3></div>
             <div class="p-6">
-                <div class="flex gap-3 items-end">
-                    <div class="flex-1 relative">
-                        <input type="text" id="searchProduit" placeholder="Tapez le nom…" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400">
-                        <div id="autocompleteResults" class="absolute z-50 left-0 right-0 mt-1 bg-white rounded-xl border border-gray-200 shadow-lg max-h-64 overflow-y-auto" style="display:none"></div>
+                <div class="flex flex-wrap sm:flex-nowrap gap-3 items-end">
+                    <div class="basis-full sm:basis-auto sm:flex-1 relative">
+                        <input type="search" id="searchProduit" placeholder="Tapez le nom du produit…" autocomplete="off" aria-label="Rechercher un produit" aria-controls="autocompleteResults" class="w-full rounded-lg border border-gray-200 px-4 h-11 text-base outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400">
+                        <div id="autocompleteResults" role="listbox" class="absolute z-50 left-0 right-0 mt-1 bg-white rounded-xl border border-gray-200 shadow-lg max-h-80 overflow-y-auto" style="display:none"></div>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <input type="number" id="searchQte" value="1" min="0.5" step="0.5" class="w-20 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-center outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                        <span id="searchQteUnite" class="text-xs text-gray-400" style="display:none"></span>
-                    </div>
-                    <button type="button" id="btnAjouterProduit" disabled class="rounded-lg bg-green-500 hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-medium text-white transition-colors"><i class="fas fa-plus mr-1 text-[11px]"></i> Ajouter</button>
+                    <input type="number" id="searchQte" value="1" min="0.5" step="0.5" inputmode="decimal" aria-label="Quantité" class="w-24 rounded-lg border border-gray-200 px-3 h-11 text-base text-center outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                    <span id="searchQteUnite" class="self-center text-sm text-gray-500" hidden></span>
+                    <button type="button" id="btnAjouterProduit" disabled class="flex-1 sm:flex-none btn btn-primary min-h-11"><i class="fas fa-plus mr-1 text-[11px]"></i> Ajouter</button>
                 </div>
             </div>
         </div>
 
-        {# Cart #}
-        {# Cart #}
-        <div class="rounded-2xl border border-gray-200 bg-white overflow-hidden flex flex-col max-h-[60vh] min-h-[200px]">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
-                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-gray-800"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Panier</h3></div>
-                <span id="totalLabel" class="text-base font-bold text-[#1c2434]">0,00 €</span>
+        {# Panier #}
+        <div class="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-2"><i class="fas fa-basket-shopping text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Panier</h3></div>
+                <span id="totalLabel" class="text-base font-bold text-[#1c2434] tabular-nums">0,00 €</span>
             </div>
-            {# En-tête colonnes (fixe) #}
-            <div class="border-b border-gray-100 flex-shrink-0">
-                <table class="w-full text-sm"><tr class="text-[11px] uppercase tracking-wider text-gray-400"><th class="py-2.5 px-5 text-left font-medium">Produit</th><th class="py-2.5 px-3 text-center font-medium w-24">Qté / Poids</th><th class="py-2.5 px-3 text-right font-medium w-24">P.U.</th><th class="py-2.5 px-3 text-right font-medium w-28">Montant</th><th class="py-2.5 px-3 w-10"></th></tr></table>
-            </div>
-            {# Corps scrollable #}
-            <div class="flex-1 overflow-y-auto">
-                <table class="w-full text-sm">
-                    <tbody id="lignesBody" class="divide-y divide-gray-50"></tbody>
-                </table>
-            </div>
-            {# Pied (fixe) #}
-            <div class="flex-shrink-0">
-                <table class="w-full text-sm"><tr class="bg-[#1c2434]"><td colspan="3" class="py-3 px-5 text-right text-white font-semibold text-sm">TOTAL</td><td class="py-3 px-3 text-right text-white font-bold text-sm w-28" id="totalFooter">0,00 €</td><td class="w-10"></td></tr></table>
-            </div>
+            <table class="w-full text-sm">
+                <thead><tr class="text-xs uppercase tracking-wider text-gray-500 border-b border-gray-100"><th class="py-2.5 px-3 sm:px-5 text-left font-medium">Produit</th><th class="py-2.5 px-2 text-center font-medium w-36">Qté</th><th class="py-2.5 px-3 text-right font-medium w-24 hidden sm:table-cell">P.U.</th><th class="py-2.5 px-3 text-right font-medium w-24">Montant</th><th class="py-2.5 px-2 w-10 hidden sm:table-cell"><span class="sr-only">Retirer</span></th></tr></thead>
+                <tbody id="lignesBody" class="divide-y divide-gray-50"></tbody>
+            </table>
         </div>
         <input type="hidden" name="lignes_json" id="lignesJson" value="[]">
 
-        <div class="flex justify-between items-center">
-            <a href="{{ path('app_commande_index', {carteId: carte.id}) }}" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors"><i class="fas fa-arrow-left text-[11px]"></i> Retour</a>
-            <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-blue-500 hover:bg-blue-600 px-6 py-3 text-sm font-medium text-white transition-colors"><i class="fas fa-check text-[11px]"></i> {{ commande ? 'Enregistrer' : 'Créer la commande' }}</button>
+        {# Notes et acompte #}
+        <div class="rounded-2xl border border-gray-200 bg-white">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-comment-alt text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Commentaire et acompte</h3></div>
+            <div class="p-6 grid grid-cols-1 md:grid-cols-[1fr_12rem] gap-4">
+                <div><label for="commentaire" class="block text-sm font-medium text-gray-600 mb-1.5">Commentaire</label><textarea id="commentaire" name="commentaire" rows="2" placeholder="Notes, allergies…" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400 resize-none">{{ commande ? commande.commentaire }}</textarea></div>
+                <div><label for="acompte" class="block text-sm font-medium text-gray-600 mb-1.5">Acompte (€)</label><input type="number" id="acompte" name="acompte" step="0.01" min="0" inputmode="decimal" value="{{ commande ? commande.acompte : 0 }}" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"></div>
+            </div>
+        </div>
+
+        {# Barre d'enregistrement : toujours visible en bas de l'écran #}
+        <div class="sticky bottom-0 z-30 -mx-4 lg:-mx-7 xl:mx-0 px-4 lg:px-7 xl:px-5 py-3 bg-white/95 backdrop-blur border-t xl:border xl:rounded-2xl border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,.04)] flex items-center gap-3">
+            <a href="{{ path('app_commande_index', {carteId: carte.id}) }}" class="btn btn-secondary min-h-11" title="Retour à la liste"><i class="fas fa-arrow-left text-[11px]"></i><span class="hidden sm:inline">Retour</span></a>
+            <div class="flex-1 text-right leading-tight min-w-0">
+                <div id="barInfo" class="text-xs text-gray-500 truncate">Panier vide</div>
+                <div id="barTotal" class="text-base sm:text-lg font-bold text-[#1c2434] tabular-nums whitespace-nowrap">0,00 €</div>
+            </div>
+            <button type="submit" class="btn btn-primary min-h-11 px-6 font-semibold"><i class="fas fa-check text-[11px]"></i> {{ commande ? 'Enregistrer' : 'Créer la commande' }}</button>
         </div>
     </div>
 
-    {# Colonne droite - recap fixe #}
-    <div class="xl:flex-1 overflow-y-auto">
+    {# Colonne droite - récapitulatif (collant sur grand écran) #}
+    {# (sur tablette et téléphone, le panier et la barre du bas suffisent : pas de récapitulatif en double) #}
+    <div class="hidden xl:block xl:flex-1 min-w-0 xl:sticky xl:top-0">
         <div class="rounded-2xl border border-gray-200 bg-white flex flex-col">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2 flex-shrink-0"><div class="w-2 h-2 rounded-full bg-purple-500"></div><h3 class="font-semibold text-[15px] text-[#1c2434]">Récapitulatif</h3></div>
-            <div class="p-6 overflow-y-auto flex-1" id="recapPanel"><p class="text-sm text-gray-400 text-center py-4">Ajoutez des produits</p></div>
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2 flex-shrink-0"><i class="fas fa-receipt text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Récapitulatif</h3></div>
+            <div class="p-6" id="recapPanel"><p class="text-sm text-gray-400 text-center py-4">Ajoutez des produits</p></div>
         </div>
     </div>
 </form>
@@ -85,10 +131,26 @@
 const CARTE_ID = {{ carte.id }};
 let lignes = [], selectedProduit = null;
 
+// Montants au format français (7,90 €) partout
+const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const eur = v => EUR.format(Number(v) || 0);
+const nb = v => (Number(v) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+// Échappe le texte inséré dans le HTML (noms de produits, unités…)
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Quantité inhabituelle (ex. des grammes saisis à la place des parts) : demander confirmation
+const SEUIL_QTE = 20;
+const qteConfirmee = (q, nom, unite) => q <= SEUIL_QTE || confirm(`${nb(q)} ${unite} de « ${nom} » : c'est bien la bonne quantité ?`);
+
+// Poids demandé en grammes : confirmer s'il est inhabituel (ex. des kg ou des parts saisis à la place)
+const poidsConfirme = (g, nom) => g === 0 || (g >= 50 && g <= 5000) || confirm(`${nb(g)} g de « ${nom} » : c'est bien le bon poids ?`);
+const PAS_GRAMMES = 50;
+
 {% if commande %}
 lignes = [
     {% for l in commande.lignes %}
     {
+        id: {{ l.id }},
+        quantiteInitiale: {{ l.quantite }},
         produitCode: {{ l.produitCode|json_encode|raw }},
         produitNom: {{ l.produitNom|json_encode|raw }},
         prixUnitaire: {{ l.prixUnitaire }},
@@ -106,67 +168,100 @@ lignes = [
 renderLignes();
 {% endif %}
 
-// ===== AUTOCOMPLETE =====
+// ===== RECHERCHE PRODUIT (instantanée, sur le catalogue de la carte) =====
+const CATALOGUE = {{ catalogue|json_encode|raw }};
+const sansAccents = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+CATALOGUE.forEach(p => { p.cle = sansAccents(p.nom); p.prix = Number(p.prix); });
 const si = document.getElementById('searchProduit');
 const rd = document.getElementById('autocompleteResults');
-let dt;
+let resultats = [], actif = -1;
 
-si.addEventListener('input', function() {
-    clearTimeout(dt);
+// Les noms qui commencent par la saisie d'abord, puis ceux dont un mot commence par la saisie, puis le reste
+function rechercher(q) {
+    const mots = sansAccents(q).trim().split(/\s+/).filter(Boolean);
+    if (!mots.length) return [];
+    const rang = p => p.cle.startsWith(mots[0]) ? 0 : (' ' + p.cle).includes(' ' + mots[0]) ? 1 : 2;
+    return CATALOGUE
+        .filter(p => mots.every(m => p.cle.includes(m)))
+        .map(p => [rang(p), p])
+        .sort((x, y) => x[0] - y[0] || x[1].nom.localeCompare(y[1].nom, 'fr'))
+        .slice(0, 30)
+        .map(x => x[1]);
+}
+
+function prixLabel(pr) { return pr.aPeser ? `${eur(pr.prix)}/kg` : `${eur(pr.prix)}/${esc(pr.unite || 'pièce')}`; }
+
+function afficherResultats() {
+    resultats = rechercher(si.value);
+    actif = resultats.length ? 0 : -1;
+    if (!si.value.trim()) { rd.style.display = 'none'; return; }
+    rd.innerHTML = resultats.length ? '' : '<div class="px-4 py-3 text-sm text-gray-500">Aucun produit ne correspond</div>';
+    resultats.forEach((pr, i) => {
+        const d = document.createElement('div');
+        d.className = 'resultat flex items-center gap-2 pl-4 pr-1.5 py-1.5 border-b border-gray-50 last:border-0 cursor-pointer hover:bg-blue-50';
+        d.setAttribute('role', 'option');
+        d.dataset.i = i;
+        d.innerHTML = `<div class="min-w-0 flex-1 py-1"><div class="font-medium text-sm text-gray-800">${esc(pr.nom)}${pr.aPeser ? ' <span class="badge badge-alerte text-[11px] py-0 ml-1">À peser</span>' : ''}</div>${pr.categorie ? `<div class="text-xs text-gray-500">${esc(pr.categorie)}</div>` : ''}</div>`
+            + `<span class="whitespace-nowrap text-sm font-semibold ${pr.aPeser ? 'text-amber-700' : 'text-gray-700'}">${prixLabel(pr)}</span>`
+            + `<button type="button" class="ajout-direct btn btn-secondary btn-icon w-11 h-11 text-blue-600" ${pr.commandeAuPoids ? `aria-label="Saisir le poids de ${esc(pr.nom)}" title="Saisir le poids demandé"` : `aria-label="Ajouter 1 ${esc(pr.nom)}" title="Ajouter directement (quantité 1)"`}><i class="fas fa-plus"></i></button>`;
+        d.addEventListener('click', e => {
+            if (e.target.closest('.ajout-direct') && !pr.commandeAuPoids) { ajouter(pr, 1); return; }
+            choisir(pr);
+        });
+        rd.appendChild(d);
+    });
+    marquerActif();
+    rd.style.display = 'block';
+}
+function marquerActif() {
+    rd.querySelectorAll('.resultat').forEach((d, i) => d.setAttribute('aria-selected', i === actif ? 'true' : 'false'));
+    rd.querySelector('.resultat[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+
+// Produit choisi : on passe à la quantité (Entrée dans la quantité ajoute le produit)
+function choisir(pr) {
+    selectedProduit = pr;
+    si.value = pr.nom;
+    rd.style.display = 'none';
+    document.getElementById('btnAjouterProduit').disabled = false;
+    const qteInput = document.getElementById('searchQte');
+    // Produit à peser : on saisit le nombre de parts, ou le poids demandé en grammes s'il est commandé
+    // au poids (le poids réel sera saisi plus tard, à la pesée)
+    qteInput.value = pr.commandeAuPoids ? '' : '1';
+    qteInput.placeholder = pr.commandeAuPoids ? 'poids' : pr.aPeser ? 'parts' : '';
+    qteInput.step = pr.aPeser ? '1' : '0.5';
+    qteInput.min = pr.aPeser ? '0' : '0.5';
+    afficherUnite(pr.commandeAuPoids ? 'g' : pr.aPeser ? 'parts' : '');
+    qteInput.focus(); qteInput.select();
+}
+
+function afficherUnite(texte) {
+    const u = document.getElementById('searchQteUnite');
+    u.textContent = texte;
+    u.hidden = !texte;
+}
+
+si.addEventListener('input', () => {
+    if (selectedProduit) reinitQuantite();
     selectedProduit = null;
     document.getElementById('btnAjouterProduit').disabled = true;
-    if (this.value.length < 1) { rd.style.display = 'none'; return; }
-    dt = setTimeout(async () => {
-        const r = await fetch(`/api/produits/recherche?q=${encodeURIComponent(this.value)}&carteId=${CARTE_ID}`);
-        const produits = await r.json();
-        rd.innerHTML = '';
-        if (!produits.length) {
-            rd.innerHTML = '<div class="px-4 py-3 text-sm text-gray-400">Aucun résultat</div>';
-        } else {
-            produits.forEach(pr => {
-                const d = document.createElement('div');
-                d.className = 'px-4 py-2.5 hover:bg-blue-50 cursor-pointer flex justify-between items-center text-sm transition-colors';
-                const label = pr.aPeser ? `${Number(pr.prix).toFixed(2)} €/kg` : `${Number(pr.prix).toFixed(2)} €/${pr.unite}`;
-                const badge = pr.aPeser ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600';
-                d.innerHTML = `<div><span class="font-medium text-gray-700">${pr.nom}</span>${pr.categorie ? '<span class="ml-2 text-xs text-gray-400">' + pr.categorie + '</span>' : ''}${pr.aPeser ? ' <span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>' : ''}</div><span class="text-xs font-semibold ${badge} px-2 py-0.5 rounded-full">${label}</span>`;
-                d.onclick = () => {
-                    selectedProduit = pr;
-                    si.value = pr.nom;
-                    rd.style.display = 'none';
-                    document.getElementById('btnAjouterProduit').disabled = false;
-                    // Adapter le label du champ quantité
-                    const qteInput = document.getElementById('searchQte');
-                    const qteUnite = document.getElementById('searchQteUnite');
-                    if (pr.aPeser && pr.commandeAuPoids) {
-                        // Produit à peser commandé au poids : on saisit le poids demandé en grammes
-                        // (le poids réel sera saisi plus tard, à la pesée)
-                        qteInput.placeholder = 'g';
-                        qteInput.value = '';
-                        qteInput.step = '50';
-                        qteInput.min = '0';
-                        qteUnite.textContent = 'g';
-                        qteUnite.style.display = '';
-                    } else if (pr.aPeser) {
-                        // Produit à peser commandé en parts (le poids sera saisi plus tard, à la pesée)
-                        qteInput.placeholder = 'parts';
-                        qteInput.value = '1';
-                        qteInput.step = '1';
-                        qteInput.min = '0';
-                        qteUnite.textContent = 'parts';
-                        qteUnite.style.display = '';
-                    } else {
-                        qteInput.placeholder = '';
-                        qteInput.value = '1';
-                        qteInput.step = '0.5';
-                        qteInput.min = '0.5';
-                        qteUnite.style.display = 'none';
-                    }
-                };
-                rd.appendChild(d);
-            });
-        }
-        rd.style.display = 'block';
-    }, 200);
+    afficherResultats();
+});
+si.addEventListener('focus', () => {
+    // Remonter le bloc de recherche en haut de l'écran : les résultats (et le clavier sur téléphone) ont la place
+    si.closest('.rounded-2xl').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (si.value.trim() && !selectedProduit) afficherResultats();
+});
+si.addEventListener('keydown', e => {
+    const ouvert = rd.style.display !== 'none' && resultats.length;
+    if (e.key === 'ArrowDown' && ouvert) { e.preventDefault(); actif = Math.min(actif + 1, resultats.length - 1); marquerActif(); }
+    else if (e.key === 'ArrowUp' && ouvert) { e.preventDefault(); actif = Math.max(actif - 1, 0); marquerActif(); }
+    else if (e.key === 'Escape') { rd.style.display = 'none'; }
+    else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (selectedProduit) document.getElementById('btnAjouterProduit').click();
+        else if (ouvert && actif >= 0) choisir(resultats[actif]);
+    }
 });
 
 document.addEventListener('click', e => {
@@ -177,20 +272,32 @@ document.addEventListener('click', e => {
 // ===== AJOUTER PRODUIT =====
 document.getElementById('btnAjouterProduit').addEventListener('click', () => {
     if (!selectedProduit) return;
-    const qte = parseFloat(document.getElementById('searchQte').value) || 0;
+    ajouter(selectedProduit, parseFloat(document.getElementById('searchQte').value) || 0);
+});
+
+// Remet le champ quantité dans son état de départ
+function reinitQuantite() {
+    const q = document.getElementById('searchQte');
+    q.value = 1; q.step = '0.5'; q.min = '0.5'; q.placeholder = '';
+    afficherUnite('');
+}
+
+function ajouter(produit, qte) {
+    selectedProduit = produit;
+    const auPoids = selectedProduit.aPeser && selectedProduit.commandeAuPoids;
+    if (auPoids ? !poidsConfirme(qte, selectedProduit.nom) : !qteConfirmee(qte, selectedProduit.nom, selectedProduit.aPeser ? 'parts' : (selectedProduit.unite || 'pièce'))) return;
 
     if (selectedProduit.aPeser) {
-        // Produit à peser : on enregistre le nombre de parts. Le poids (quantite) sera saisi
+        // Produit à peser : on enregistre le nombre de parts ou le poids demandé. Le poids réel (quantite) sera saisi
         // plus tard à la pesée, depuis la liste des commandes.
-        const auPoids = !!selectedProduit.commandeAuPoids;
         lignes.push({
             produitCode: selectedProduit.code,
             produitNom: selectedProduit.nom,
             prixUnitaire: parseFloat(selectedProduit.prix),
             quantite: 0,                       // = poids pesé en kg, saisi plus tard
-            nombreParts: auPoids ? 0 : qte,    // commandé en parts : nombre de parts
+            nombreParts: auPoids ? 0 : qte,    // = nombre de parts commandées (0 = vendu au poids seul)
             commandeAuPoids: auPoids,
-            poidsCommande: auPoids ? qte : 0,  // commandé au poids : poids demandé en grammes
+            poidsCommande: auPoids ? qte : 0,  // = poids demandé en grammes (0 = non précisé)
             unite: 'kg',
             aPeser: true,
             montantPese: 0,
@@ -220,20 +327,26 @@ document.getElementById('btnAjouterProduit').addEventListener('click', () => {
 
     selectedProduit = null;
     si.value = '';
-    document.getElementById('searchQte').value = 1;
-    document.getElementById('searchQte').step = '0.5';
-    document.getElementById('searchQte').min = '0.5';
-    document.getElementById('searchQte').placeholder = '';
-    document.getElementById('searchQteUnite').style.display = 'none';
+    reinitQuantite();
     document.getElementById('btnAjouterProduit').disabled = true;
+    rd.style.display = 'none';
     renderLignes();
     si.focus();
-});
+}
 
-si.addEventListener('keydown', e => {
+// Entrée dans le champ quantité : ajoute le produit choisi (au lieu d'enregistrer la commande)
+document.getElementById('searchQte').addEventListener('keydown', e => {
     if (e.key === 'Enter') {
         e.preventDefault();
-        if (selectedProduit) document.getElementById('btnAjouterProduit').click();
+        const btn = document.getElementById('btnAjouterProduit');
+        if (!btn.disabled) btn.click();
+    }
+});
+
+// Entrée dans n'importe quel autre champ n'enregistre pas la commande : il faut cliquer sur Enregistrer
+document.getElementById('commandeForm').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['submit', 'button'].includes(e.target.type)) {
+        e.preventDefault();
     }
 });
 
@@ -251,15 +364,15 @@ function renderLignes() {
                 // Poids saisi : calculer le montant
                 l.montantPese = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
                 montant = l.montantPese;
-                montantDisplay = `<span class="font-semibold text-gray-800">${montant.toFixed(2)} €</span>`;
+                montantDisplay = `<span class="font-semibold text-gray-800">${eur(montant)}</span>`;
             } else {
                 // Pas encore pesé
                 montant = 0;
                 montantDisplay = `<span class="text-amber-500 font-medium text-xs">À peser</span>`;
             }
         } else {
-            montant = l.quantite * l.prixUnitaire;
-            montantDisplay = `<span class="font-semibold text-gray-800">${montant.toFixed(2)} €</span>`;
+            montant = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
+            montantDisplay = `<span class="font-semibold text-gray-800">${eur(montant)}</span>`;
         }
 
         total += montant;
@@ -267,51 +380,60 @@ function renderLignes() {
         tr.className = 'group hover:bg-gray-50/50';
 
         if (l.aPeser) {
-            // Ligne "à peser" : on saisit le nombre de parts. Le poids est renseigné plus tard
+            // Ligne "à peser" : on saisit le nombre de parts ou le poids demandé. Le poids réel est renseigné plus tard
             // (à la pesée), depuis la liste des commandes.
             const poidsInfo = l.quantite > 0
-                ? `<div class="text-[10px] text-gray-400 mt-0.5">${l.quantite} kg pesé</div>`
+                ? `<div class="text-xs text-gray-500 mt-0.5">${nb(l.quantite)} kg pesé</div>`
                 : '';
             tr.innerHTML = `
-                <td class="py-3 px-5 text-gray-700">
-                    ${l.produitNom}
-                    <span class="ml-1 text-[10px] font-medium bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>
+                <td class="py-3 px-3 sm:px-5 text-gray-700">
+                    ${esc(l.produitNom)}
+                    <span class="ml-1 whitespace-nowrap text-[11px] font-medium bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>
+                    ${lienRetirer(i)}
                 </td>
-                <td class="py-3 px-3 text-center">
+                <td class="py-3 px-2 text-center">
                     <div class="flex items-center justify-center gap-1">
-                        ${l.commandeAuPoids
-                            ? `<input type="number" class="w-20 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
-                                      value="${l.poidsCommande || ''}" min="0" step="50" placeholder="0"
-                                      onchange="updatePoidsCommande(${i}, this.value)">
-                               <span class="text-xs text-gray-400">g</span>`
-                            : `<input type="number" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
-                                      value="${l.nombreParts || ''}" min="0" step="1" placeholder="0"
-                                      onchange="updateParts(${i}, this.value)">
-                               <span class="text-xs text-gray-400">parts</span>`}
+                        ${l.commandeAuPoids ? `
+                        ${boutonPas(i, -1, 'poids')}
+                        <input type="number" inputmode="numeric" aria-label="Poids demandé en grammes de ${esc(l.produitNom)}" class="w-16 h-10 text-center rounded-lg border border-gray-200 text-sm outline-none focus:border-blue-400"
+                               value="${l.poidsCommande || ''}" min="0" step="1" placeholder="—"
+                               onchange="updatePoidsCommande(${i}, this.value)">
+                        ${boutonPas(i, 1, 'poids')}` : `
+                        ${boutonPas(i, -1, 'parts')}
+                        <input type="number" inputmode="numeric" aria-label="Nombre de parts de ${esc(l.produitNom)}" class="w-12 h-10 text-center rounded-lg border border-gray-200 text-sm outline-none focus:border-blue-400"
+                               value="${l.nombreParts || ''}" min="0" step="1" placeholder="—"
+                               onchange="updateParts(${i}, this.value)">
+                        ${boutonPas(i, 1, 'parts')}`}
                     </div>
+                    <div class="text-xs text-gray-500 mt-0.5">${l.commandeAuPoids && l.poidsCommande > 0 ? 'g demandés' : l.nombreParts > 0 ? 'part' + (l.nombreParts > 1 ? 's' : '') : 'au poids'}</div>
                     ${poidsInfo}
                 </td>
-                <td class="py-3 px-3 text-right text-gray-500">${l.prixUnitaire.toFixed(2)} €/kg</td>
-                <td class="py-3 px-3 text-right">${montantDisplay}</td>
-                <td class="py-3 px-3 text-center">
-                    <button type="button" onclick="removeLigne(${i})" class="w-7 h-7 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
+                <td class="py-3 px-3 text-right text-gray-500 whitespace-nowrap hidden sm:table-cell">${eur(l.prixUnitaire)}/kg</td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">${montantDisplay}</td>
+                <td class="py-3 px-2 text-center hidden sm:table-cell">
+                    <button type="button" onclick="removeLigne(${i})" aria-label="Retirer ${esc(l.produitNom)}" class="w-9 h-9 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
                 </td>`;
         } else {
             // Ligne normale
             tr.innerHTML = `
-                <td class="py-3 px-5 text-gray-700">
-                    ${l.produitNom}
-                    ${l.unite !== 'pièce' ? ' <span class="text-xs text-gray-400">(' + l.unite + ')</span>' : ''}
+                <td class="py-3 px-3 sm:px-5 text-gray-700">
+                    ${esc(l.produitNom)}
+                    ${l.unite !== 'pièce' ? ' <span class="text-xs text-gray-500">(' + esc(l.unite) + ')</span>' : ''}
+                    ${lienRetirer(i)}
                 </td>
-                <td class="py-3 px-3 text-center">
-                    <input type="number" class="w-16 text-center rounded-lg border border-gray-200 py-1.5 text-sm outline-none focus:border-blue-400"
-                           value="${l.quantite}" min="0.5" step="0.5"
-                           onchange="updateQte(${i}, this.value)">
+                <td class="py-3 px-2 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        ${boutonPas(i, -1, 'qte')}
+                        <input type="number" inputmode="decimal" aria-label="Quantité de ${esc(l.produitNom)}" class="w-12 h-10 text-center rounded-lg border border-gray-200 text-sm outline-none focus:border-blue-400"
+                               value="${l.quantite}" min="0.5" step="0.5"
+                               onchange="updateQte(${i}, this.value)">
+                        ${boutonPas(i, 1, 'qte')}
+                    </div>
                 </td>
-                <td class="py-3 px-3 text-right text-gray-500">${l.prixUnitaire.toFixed(2)} €</td>
-                <td class="py-3 px-3 text-right">${montantDisplay}</td>
-                <td class="py-3 px-3 text-center">
-                    <button type="button" onclick="removeLigne(${i})" class="w-7 h-7 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
+                <td class="py-3 px-3 text-right text-gray-500 whitespace-nowrap hidden sm:table-cell">${eur(l.prixUnitaire)}</td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">${montantDisplay}</td>
+                <td class="py-3 px-2 text-center hidden sm:table-cell">
+                    <button type="button" onclick="removeLigne(${i})" aria-label="Retirer ${esc(l.produitNom)}" class="w-9 h-9 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 inline-flex items-center justify-center transition-colors"><i class="fas fa-times text-xs"></i></button>
                 </td>`;
         }
 
@@ -322,17 +444,36 @@ function renderLignes() {
         tbody.innerHTML = '<tr><td colspan="5" class="py-10 text-center text-gray-300"><i class="fas fa-shopping-basket text-2xl mb-2 block"></i><span class="text-sm">Panier vide</span></td></tr>';
     }
 
-    const fmt = total.toFixed(2).replace('.', ',') + ' €';
-    document.getElementById('totalLabel').textContent = fmt;
-    document.getElementById('totalFooter').textContent = fmt;
+    const nonPeses = lignes.filter(l => l.aPeser && !(l.quantite > 0)).length;
+    document.getElementById('totalLabel').textContent = eur(total);
+    document.getElementById('barTotal').innerHTML = eur(total) + (nonPeses ? ' <span class="text-xs font-semibold text-amber-600">+ à peser</span>' : '');
+    document.getElementById('barInfo').textContent = lignes.length
+        ? `${lignes.length} produit${lignes.length > 1 ? 's' : ''}${nonPeses ? ` · ${nonPeses} à peser (total provisoire)` : ''}`
+        : 'Panier vide';
     document.getElementById('lignesJson').value = JSON.stringify(lignes);
     updateRecap(total);
+}
+
+// Sur téléphone, « Retirer » sous le nom du produit (pas de place pour une colonne en plus)
+function lienRetirer(i) { return `<button type="button" onclick="removeLigne(${i})" class="sm:hidden block mt-1 text-xs font-medium text-red-600 py-1">Retirer</button>`; }
+
+// Boutons − / + du panier (le − ne retire jamais la ligne : il faut la croix)
+function boutonPas(i, sens, champ) {
+    const l = lignes[i], v = champ === 'parts' ? (l.nombreParts || 0) : champ === 'poids' ? (l.poidsCommande || 0) : l.quantite;
+    const bloque = sens < 0 && (champ === 'qte' ? v - 1 < 0.5 : v <= 0);
+    const unPas = champ === 'poids' ? PAS_GRAMMES + ' g' : 'Une';
+    return `<button type="button" onclick="pas(${i}, ${sens}, '${champ}')" ${bloque ? 'disabled' : ''} aria-label="${unPas} de ${sens < 0 ? 'moins' : 'plus'}" class="w-10 h-10 flex-shrink-0 inline-flex items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"><i class="fas fa-${sens < 0 ? 'minus' : 'plus'} text-[11px]"></i></button>`;
+}
+function pas(i, sens, champ) {
+    if (champ === 'parts') updateParts(i, (lignes[i].nombreParts || 0) + sens);
+    else if (champ === 'poids') updatePoidsCommande(i, Math.max(0, (lignes[i].poidsCommande || 0) + sens * PAS_GRAMMES));
+    else updateQte(i, lignes[i].quantite + sens);
 }
 
 function updateQte(i, v) {
     const q = parseFloat(v);
     if (q <= 0) lignes.splice(i, 1);
-    else lignes[i].quantite = q;
+    else if (qteConfirmee(q, lignes[i].produitNom, lignes[i].unite)) lignes[i].quantite = q;
     renderLignes();
 }
 
@@ -350,13 +491,15 @@ function updatePoids(i, v) {
 function updateParts(i, v) {
     // Nombre de parts (produit à peser) : informatif, n'affecte pas le montant.
     // 0 autorisé (produit vendu au poids seul) : la ligne reste.
-    lignes[i].nombreParts = parseFloat(v) || 0;
+    const q = parseFloat(v) || 0;
+    if (qteConfirmee(q, lignes[i].produitNom, 'parts')) lignes[i].nombreParts = q;
     renderLignes();
 }
 
 function updatePoidsCommande(i, v) {
     // Poids demandé en grammes (produit commandé au poids) : informatif, n'affecte pas le montant.
-    lignes[i].poidsCommande = parseFloat(v) || 0;
+    const g = parseFloat(v) || 0;
+    if (poidsConfirme(g, lignes[i].produitNom)) lignes[i].poidsCommande = g;
     renderLignes();
 }
 
@@ -376,21 +519,19 @@ function updateRecap(total) {
     let html = '<div class="space-y-2 mb-4">';
     lignes.forEach(l => {
         if (l.aPeser) {
-            const partsLabel = l.commandeAuPoids
-                ? (l.poidsCommande > 0 ? `${l.poidsCommande} g · ` : '')
-                : (l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : '');
+            const partsLabel = l.commandeAuPoids && l.poidsCommande > 0 ? `${nb(l.poidsCommande)} g · ` : l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : 'au poids · ';
             if (l.quantite > 0) {
-                html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${partsLabel}${l.produitNom} <span class="text-gray-400">(${l.quantite} kg)</span></span><span class="font-medium text-gray-800">${l.montantPese.toFixed(2)} €</span></div>`;
+                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)} <span class="text-gray-500">(${nb(l.quantite)} kg)</span></span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(l.montantPese)}</span></div>`;
             } else {
-                html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${partsLabel}${l.produitNom}</span><span class="text-amber-500 font-medium">À peser</span></div>`;
+                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)}</span><span class="text-amber-600 font-medium whitespace-nowrap">À peser</span></div>`;
             }
         } else {
-            const m = l.quantite * l.prixUnitaire;
-            html += `<div class="flex justify-between text-sm"><span class="text-gray-600">${l.quantite}× ${l.produitNom}</span><span class="font-medium text-gray-800">${m.toFixed(2)} €</span></div>`;
+            const m = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
+            html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${nb(l.quantite)} × ${esc(l.produitNom)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(m)}</span></div>`;
         }
     });
     html += '</div>';
-    html += `<div class="border-t border-gray-200 pt-3 flex justify-between text-base"><span class="font-semibold text-[#1c2434]">Total</span><span class="font-bold text-[#1c2434]">${total.toFixed(2)} €</span></div>`;
+    html += `<div class="border-t border-gray-200 pt-3 flex justify-between text-base"><span class="font-semibold text-[#1c2434]">Total</span><span class="font-bold text-[#1c2434]">${eur(total)}</span></div>`;
 
     // Avertissement si des produits ne sont pas pesés
     const nonPeses = lignes.filter(l => l.aPeser && l.quantite <= 0);
@@ -399,10 +540,12 @@ function updateRecap(total) {
     }
 
     const acompte = parseFloat(document.querySelector('[name="acompte"]').value) || 0;
+    const retiree = {{ commande and commande.retiree ? 'true' : 'false' }};   // commande retirée = soldée
     if (acompte > 0) {
-        html += `<div class="flex justify-between text-sm text-gray-500 mt-2"><span>Acompte</span><span>-${acompte.toFixed(2)} €</span></div>`;
-        html += `<div class="flex justify-between text-sm font-semibold text-red-500 mt-1"><span>Reste</span><span>${(total - acompte).toFixed(2)} €</span></div>`;
+        html += `<div class="flex justify-between text-sm text-gray-500 mt-2"><span>Acompte</span><span>− ${eur(acompte)}</span></div>`;
+        if (!retiree) html += `<div class="flex justify-between text-sm font-semibold text-red-600 mt-1"><span>Reste</span><span>${eur(total - acompte)}</span></div>`;
     }
+    if (retiree) html += '<div class="flex justify-between text-sm font-semibold text-green-600 mt-1"><span>Soldé (commande retirée)</span><span>✓</span></div>';
 
     panel.innerHTML = html;
 }
@@ -410,13 +553,37 @@ function updateRecap(total) {
 document.querySelector('[name="acompte"]')?.addEventListener('input', () => {
     const t = lignes.reduce((s, l) => {
         if (l.aPeser) return s + (l.montantPese || 0);
-        return s + l.quantite * l.prixUnitaire;
+        return s + Math.round(l.quantite * l.prixUnitaire * 100) / 100;
     }, 0);
     updateRecap(t);
 });
 
+// ===== RETRAIT : boutons de date et choix décochables =====
+const dateInput = document.getElementById('dateRetrait');
+function majDates() { document.querySelectorAll('.choix-date').forEach(b => b.setAttribute('aria-pressed', b.dataset.date === dateInput.value ? 'true' : 'false')); }
+document.querySelectorAll('.choix-date').forEach(b => b.addEventListener('click', () => {
+    dateInput.value = dateInput.value === b.dataset.date ? '' : b.dataset.date;
+    majDates();
+}));
+dateInput.addEventListener('change', majDates);
+// Cliquer sur le choix déjà sélectionné le retire (créneau ou lieu non précisé)
+document.querySelectorAll('.choix-decochable').forEach(l => {
+    const r = l.querySelector('input');
+    l.addEventListener('pointerdown', () => { r.dataset.etait = r.checked ? '1' : ''; });
+    r.addEventListener('click', () => { if (r.dataset.etait) { r.checked = false; r.dataset.etait = ''; } });
+});
+
+// Avertir avant de quitter la page si la saisie n'est pas enregistrée
+const etatInitial = () => JSON.stringify([lignes, [...new FormData(document.getElementById('commandeForm'))].filter(([k]) => k !== 'lignes_json')]);
+const saisieInitiale = etatInitial();
+let enregistrement = false;
+window.addEventListener('beforeunload', e => {
+    if (!enregistrement && etatInitial() !== saisieInitiale) { e.preventDefault(); e.returnValue = ''; }
+});
+
 document.getElementById('commandeForm').addEventListener('submit', function(e) {
-    if (!lignes.length) { e.preventDefault(); alert('Ajoutez au moins un produit.'); }
+    if (!lignes.length) { e.preventDefault(); alert('Ajoutez au moins un produit.'); return; }
+    enregistrement = true;
 });
 </script>
 {% endblock %}

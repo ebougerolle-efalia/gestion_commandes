@@ -7,6 +7,10 @@ use App\Entity\Commande;
 use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
+use App\Repository\LieuRetraitRepository;
+use App\Repository\ProduitRepository;
+use App\Service\CarteCourante;
+use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -19,13 +23,15 @@ class CommandeController extends AbstractController
 {
     /** Page d'accueil — redirige vers la première carte ou la gestion des cartes */
     #[Route('/', name: 'app_home')]
-    public function home(CarteRepository $carteRepo): Response
+    public function home(CarteCourante $carteCourante): Response
     {
-        $cartes = $carteRepo->findAllOrdered();
-        if (count($cartes) === 0) {
+        // Dernière carte consultée, sinon celle de la dernière commande (et non la dernière créée,
+        // qui peut être une carte encore vide)
+        $carte = $carteCourante->get();
+        if (!$carte) {
             return $this->redirectToRoute('app_carte_index');
         }
-        return $this->redirectToRoute('app_commande_index', ['carteId' => $cartes[0]->getId()]);
+        return $this->redirectToRoute('app_commande_index', ['carteId' => $carte->getId()]);
     }
 
     /** Liste des commandes d'une carte */
@@ -55,6 +61,8 @@ class CommandeController extends AbstractController
         int $carteId,
         CarteRepository $carteRepo,
         CommandeRepository $cmdRepo,
+        LieuRetraitRepository $lieuRepo,
+        ProduitRepository $produitRepo,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -64,7 +72,7 @@ class CommandeController extends AbstractController
         }
 
         if ($request->isMethod('POST')) {
-            return $this->handleSave($carte, null, $request, $cmdRepo, $em);
+            return $this->handleSave($carte, null, $request, $cmdRepo, $lieuRepo, $em);
         }
 
         return $this->render('commande/form.html.twig', [
@@ -72,6 +80,9 @@ class CommandeController extends AbstractController
             'cartes' => $carteRepo->findAllOrdered(),
             'commande' => null,
             'prochainNumero' => $cmdRepo->getProchainNumero($carte),
+            'lieuxRetrait' => $lieuRepo->findActifs(),
+            'catalogue' => $produitRepo->catalogue($carte),
+            'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
         ]);
     }
 
@@ -82,6 +93,8 @@ class CommandeController extends AbstractController
         int $id,
         CarteRepository $carteRepo,
         CommandeRepository $cmdRepo,
+        LieuRetraitRepository $lieuRepo,
+        ProduitRepository $produitRepo,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -92,7 +105,7 @@ class CommandeController extends AbstractController
         }
 
         if ($request->isMethod('POST')) {
-            return $this->handleSave($carte, $commande, $request, $cmdRepo, $em);
+            return $this->handleSave($carte, $commande, $request, $cmdRepo, $lieuRepo, $em);
         }
 
         return $this->render('commande/form.html.twig', [
@@ -100,7 +113,26 @@ class CommandeController extends AbstractController
             'cartes' => $carteRepo->findAllOrdered(),
             'commande' => $commande,
             'prochainNumero' => $commande->getNumero(),
+            'lieuxRetrait' => $this->lieuxProposes($lieuRepo, $commande),
+            'catalogue' => $produitRepo->catalogue($carte),
+            'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
         ]);
+    }
+
+    /**
+     * Lieux proposés dans le formulaire : les lieux actifs, plus le lieu actuel
+     * de la commande s'il a été désactivé depuis (pour ne pas le perdre en modifiant).
+     *
+     * @return \App\Entity\LieuRetrait[]
+     */
+    private function lieuxProposes(LieuRetraitRepository $lieuRepo, Commande $commande): array
+    {
+        $lieux = $lieuRepo->findActifs();
+        $actuel = $commande->getLieuRetrait();
+        if ($actuel && !in_array($actuel, $lieux, true)) {
+            $lieux[] = $actuel;
+        }
+        return $lieux;
     }
 
     /** Traitement sauvegarde commande (create ou update) */
@@ -109,6 +141,7 @@ class CommandeController extends AbstractController
         ?Commande $commande,
         Request $request,
         CommandeRepository $cmdRepo,
+        LieuRetraitRepository $lieuRepo,
         EntityManagerInterface $em
     ): Response {
         $isNew = $commande === null;
@@ -124,38 +157,59 @@ class CommandeController extends AbstractController
         $commande->setAcompte((float) $request->request->get('acompte', 0));
         $commande->setCommentaire($request->request->get('commentaire'));
         $commande->setCreneauRetrait($request->request->get('creneau_retrait'));
+        // (int) plutôt que getInt() : getInt() rejette (400) la valeur vide de l'option « — »
+        $lieuId = (int) $request->request->get('lieu_retrait_id', '');
+        $commande->setLieuRetrait($lieuId ? $lieuRepo->find($lieuId) : null);
 
-        $dateRetrait = $request->request->get('date_retrait');
-        if ($dateRetrait) {
-            $commande->setDateRetrait(new \DateTime($dateRetrait));
+        // Date vide = pas de date (on peut effacer une date déjà saisie)
+        $dateRetrait = trim((string) $request->request->get('date_retrait', ''));
+        $date = $dateRetrait !== '' ? \DateTime::createFromFormat('!Y-m-d', $dateRetrait) : null;
+        $commande->setDateRetrait($date ?: null);
+
+        // Lignes : on met à jour les lignes existantes (même id) au lieu de tout recréer,
+        // pour conserver l'état « Fait » du labo et les pesées faites depuis un autre écran.
+        $existantes = [];
+        foreach ($commande->getLignes() as $l) {
+            $existantes[$l->getId()] = $l;
         }
+        $conservees = [];
 
-        // Supprimer les anciennes lignes en modification
-        if (!$isNew) {
-            foreach ($commande->getLignes() as $l) {
-                $em->remove($l);
-            }
-            $commande->clearLignes();
-        }
-
-        // Ajouter les nouvelles lignes depuis le JSON
-        $lignesJson = $request->request->get('lignes_json', '[]');
-        $lignesData = json_decode($lignesJson, true) ?: [];
+        $lignesData = json_decode((string) $request->request->get('lignes_json', '[]'), true) ?: [];
 
         foreach ($lignesData as $ld) {
-            $ligne = new LigneCommande();
+            $id = (int) ($ld['id'] ?? 0);
+            $ligne = $existantes[$id] ?? null;
+            if ($ligne !== null && !isset($conservees[$id])) {
+                $conservees[$id] = true;
+            } else {
+                $ligne = new LigneCommande();
+                $commande->addLigne($ligne);
+            }
+
             $ligne->setProduitCode($ld['produitCode'] ?? '');
             $ligne->setProduitNom($ld['produitNom'] ?? '');
-            $ligne->setQuantite((float) ($ld['quantite'] ?? 1));
             $ligne->setPrixUnitaire((float) ($ld['prixUnitaire'] ?? 0));
             $ligne->setUnite($ld['unite'] ?? 'pièce');
             $ligne->setAPeser(!empty($ld['aPeser']));
-            $ligne->setMontantPese((float) ($ld['montantPese'] ?? 0));
             $ligne->setNombreParts((float) ($ld['nombreParts'] ?? 0));
             $ligne->setCommandeAuPoids(!empty($ld['aPeser']) && !empty($ld['commandeAuPoids']));
             $ligne->setPoidsCommande((float) ($ld['poidsCommande'] ?? 0));
             $ligne->setCommentaire($ld['commentaire'] ?? null);
-            $commande->addLigne($ligne);
+
+            $quantite = (float) ($ld['quantite'] ?? 1);
+            $poidsModifie = !isset($ld['quantiteInitiale']) || abs($quantite - (float) $ld['quantiteInitiale']) > 0.0001;
+            if (!$ligne->isAPeser() || $ligne->getId() === null || $poidsModifie) {
+                $ligne->setQuantite($quantite);
+                $ligne->setMontantPese((float) ($ld['montantPese'] ?? 0));
+            }
+            // Sinon (produit à peser dont le poids n'a pas été touché dans le formulaire) :
+            // on garde le poids et le montant en base, éventuellement pesés entre-temps.
+        }
+
+        foreach ($existantes as $id => $l) {
+            if (!isset($conservees[$id])) {
+                $commande->removeLigne($l);
+            }
         }
 
         $commande->recalculerTotal();
@@ -203,7 +257,7 @@ class CommandeController extends AbstractController
             ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
             ->printBackground(true)
             ->preferCssPageSize(false)
-            ->fileName('commande-' . $commande->getNumero() . '.pdf')
+            ->fileName('commande-' . $commande->getNumero())
             ->generate()
             ->stream();
     }
@@ -231,30 +285,61 @@ class CommandeController extends AbstractController
             ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
             ->printBackground(true)
             ->preferCssPageSize(false)
-            ->fileName('commandes-' . $carte->getNom() . '.pdf')
+            ->fileName('commandes-' . $carte->getNom())
             ->generate()
             ->stream();
     }
 
-    /** PDF étiquettes 105x37mm */
+    /** Choix des étiquettes à imprimer : filtres facultatifs par produit, date et lieu de retrait, et tri */
     #[Route('/commandes/{carteId}/etiquettes', name: 'app_commande_etiquettes')]
-    public function etiquettes(int $carteId, CarteRepository $carteRepo, CommandeRepository $cmdRepo, GotenbergPdfInterface $gotenberg): Response
+    public function etiquettes(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, EtiquettesService $etiquettes): Response
     {
         $carte = $carteRepo->find($carteId);
         if (!$carte) {
             throw $this->createNotFoundException();
         }
 
+        $commandes = $cmdRepo->findByCarte($carte);
+        $criteres = $etiquettes->criteres($request);
+
+        return $this->render('commande/etiquettes_choix.html.twig', [
+            'carte' => $carte,
+            'cartes' => $carteRepo->findAllOrdered(),
+            'criteres' => $criteres,
+            'options' => $etiquettes->options($commandes),
+            'nbEtiquettes' => count($etiquettes->filtrer($commandes, $criteres)),
+            'aucun' => EtiquettesService::AUCUN,
+            'tris' => EtiquettesService::TRIS,
+            'triDefaut' => array_key_first(EtiquettesService::TRIS),
+        ]);
+    }
+
+    /** PDF étiquettes 105x37mm, selon les filtres choisis */
+    #[Route('/commandes/{carteId}/etiquettes/pdf', name: 'app_commande_etiquettes_pdf')]
+    public function etiquettesPdf(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, EtiquettesService $etiquettes, GotenbergPdfInterface $gotenberg): Response
+    {
+        $carte = $carteRepo->find($carteId);
+        if (!$carte) {
+            throw $this->createNotFoundException();
+        }
+
+        $criteres = $etiquettes->criteres($request);
+        $lignes = $etiquettes->filtrer($cmdRepo->findByCarte($carte), $criteres);
+        if (count($lignes) === 0) {
+            $this->addFlash('warning', 'Aucune étiquette ne correspond à ces critères.');
+            return $this->redirectToRoute('app_commande_etiquettes', ['carteId' => $carte->getId()] + array_filter($criteres));
+        }
+
         return $gotenberg->html()
             ->content('commande/etiquettes.html.twig', [
                 'carte' => $carte,
-                'commandes' => $cmdRepo->findByCarte($carte),
+                'lignes' => $lignes,
             ])
             ->paperSize(8.27, 11.69)    // A4
             ->margins(0, 0, 0, 0)       // Pas de marge — la grille couvre toute la page
             ->printBackground(true)
             ->preferCssPageSize(true)    // Respecter le @page CSS
-            ->fileName('etiquettes-' . $carte->getNom() . '.pdf')
+            ->fileName('etiquettes-' . $carte->getNom())
             ->generate()
             ->stream();
     }
@@ -275,6 +360,32 @@ class CommandeController extends AbstractController
         }
 
         return new JsonResponse(['numeroDevis' => $commande->getNumeroDevis()]);
+    }
+
+    /** Valider (ou annuler) le retrait d'une commande entière (AJAX) */
+    #[Route('/api/commandes/{id}/retrait', name: 'app_commande_retrait', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function retrait(int $id, Request $request, CommandeRepository $repo, EntityManagerInterface $em): JsonResponse
+    {
+        $commande = $repo->find($id);
+        if (!$commande) {
+            return new JsonResponse(['error' => 'Commande non trouvée'], 404);
+        }
+
+        $data = json_decode($request->getContent(), true);
+        if (!is_bool($data['retiree'] ?? null)) {
+            return new JsonResponse(['error' => 'Paramètre « retiree » manquant'], 400);
+        }
+
+        $data['retiree'] ? $commande->validerRetrait() : $commande->annulerRetrait();
+        $em->flush();
+
+        return new JsonResponse([
+            'ok' => true,
+            'retiree' => $commande->isRetiree(),
+            'retireeLe' => $commande->getRetireeLe()?->format('d/m/Y'),
+            'reste' => $commande->getReste(),
+            'nbAPeser' => $commande->getNbAPeser(),
+        ]);
     }
 
     /** Toggle production (AJAX) */
@@ -323,6 +434,8 @@ class CommandeController extends AbstractController
             'poids' => $poids,
             'montant' => $ligne->getMontantPese(),
             'total' => $commande->getTotal(),
+            'reste' => $commande->getReste(),
+            'nbAPeser' => $commande->getNbAPeser(),
         ]);
     }
 }

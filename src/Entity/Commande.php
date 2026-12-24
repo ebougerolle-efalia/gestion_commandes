@@ -41,6 +41,14 @@ class Commande
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $creneauRetrait = null;
 
+    #[ORM\ManyToOne(targetEntity: LieuRetrait::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?LieuRetrait $lieuRetrait = null;
+
+    /** Date à laquelle le client a retiré sa commande (null = pas encore retirée) */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $retireeLe = null;
+
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $commentaire = null;
 
@@ -85,13 +93,45 @@ class Commande
     public function getAcompte(): float { return $this->acompte; }
     public function setAcompte(float $v): self { $this->acompte = $v; return $this; }
 
-    public function getReste(): float { return $this->total - $this->acompte; }
+    /** Reste à payer ; une commande retirée est soldée (l'acompte saisi, lui, n'est pas modifié) */
+    public function getReste(): float { return $this->isRetiree() ? 0.0 : $this->total - $this->acompte; }
+
+    /** Nombre de produits à peser dont le poids n'est pas encore saisi (total provisoire tant qu'il y en a) */
+    public function getNbAPeser(): int
+    {
+        $n = 0;
+        foreach ($this->lignes as $ligne) {
+            if ($ligne->isAPeser() && $ligne->getMontantPese() <= 0) {
+                $n++;
+            }
+        }
+        return $n;
+    }
 
     public function getDateRetrait(): ?\DateTimeInterface { return $this->dateRetrait; }
     public function setDateRetrait(?\DateTimeInterface $v): self { $this->dateRetrait = $v; return $this; }
 
     public function getCreneauRetrait(): ?string { return $this->creneauRetrait; }
     public function setCreneauRetrait(?string $v): self { $this->creneauRetrait = $v; return $this; }
+
+    public function getLieuRetrait(): ?LieuRetrait { return $this->lieuRetrait; }
+    public function setLieuRetrait(?LieuRetrait $v): self { $this->lieuRetrait = $v; return $this; }
+
+    public function getRetireeLe(): ?\DateTimeInterface { return $this->retireeLe; }
+    public function isRetiree(): bool { return $this->retireeLe !== null; }
+
+    /** Valide le retrait de toute la commande : ce qui est remis au client est forcément « Fait », et payé (voir getReste) */
+    public function validerRetrait(): self
+    {
+        $this->retireeLe ??= new \DateTime();
+        foreach ($this->lignes as $ligne) {
+            $ligne->setProduitFait(true);
+        }
+        return $this;
+    }
+
+    /** Annule le retrait : le reste à payer est rétabli ; les produits restent « Fait » */
+    public function annulerRetrait(): self { $this->retireeLe = null; return $this; }
 
     public function getCommentaire(): ?string { return $this->commentaire; }
     public function setCommentaire(?string $v): self { $this->commentaire = $v; return $this; }

@@ -47,6 +47,33 @@ class ProduitRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * Produits actifs de la carte, pour la recherche instantanée du formulaire de saisie.
+     *
+     * @return array<int, array{id:int, code:string, nom:string, prix:float, unite:string, aPeser:bool, commandeAuPoids:bool, categorie:?string}>
+     */
+    public function catalogue(Carte $carte): array
+    {
+        return array_map(fn (array $p) => [
+            'id' => (int) $p['id'],
+            'code' => $p['code'],
+            'nom' => trim($p['nom']),
+            'prix' => (float) $p['prix'],
+            'unite' => $p['unite'],
+            'aPeser' => (bool) $p['aPeser'],
+            'commandeAuPoids' => (bool) $p['commandeAuPoids'],
+            'categorie' => $p['categorie'],
+        ], $this->createQueryBuilder('p')
+            ->leftJoin('p.categorie', 'c')
+            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'p.commandeAuPoids', 'c.nom AS categorie')
+            ->where('p.carte = :carte')
+            ->andWhere('p.actif = true')
+            ->setParameter('carte', $carte)
+            ->orderBy('p.nom', 'ASC')
+            ->getQuery()
+            ->getResult());
+    }
+
     /** @return Produit[] groupés par catégorie */
     public function findByCarteGrouped(Carte $carte): array
     {

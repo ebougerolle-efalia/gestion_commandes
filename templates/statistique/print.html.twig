@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Statistiques — {{ carte.nom }}</title>
+    <title>{{ labo ? 'Production' : 'Statistiques' }} — {{ carte.nom }}</title>
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -42,7 +42,7 @@
             text-align: left;
         }
         .data-table td { padding: 5px 8px; border-bottom: 1px solid #ddd; font-size: 9.5pt; }
-        .data-table .r { text-align: right; }
+        .data-table .r { text-align: right; white-space: nowrap; }
         .data-table .c { text-align: center; }
         .data-table td.qte { font-weight: bold; }
 
@@ -53,13 +53,24 @@
         .indic-table td.r { text-align: right; font-weight: bold; }
 
         .empty { text-align: center; color: #999; padding: 40px 0; }
+        .filtres { font-size: 9.5pt; color: #555; margin: -5px 0 12px; }
+        .data-table td.detail { font-size: 8.5pt; color: #555; }
+
+        .data-table tr.categorie td { background: #f0f0f0; font-weight: bold; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 8px; border-bottom: 1px solid #bbb; }
+        .data-table td .sous { display: block; font-size: 8pt; color: #666; margin-top: 1px; }
+        .data-table td.vide { color: #bbb; }
+        .data-table td.case { width: 16px; }
+        .case-a-cocher { display: inline-block; width: 11px; height: 11px; border: 1.5px solid #333; border-radius: 2px; }
+        .deux-colonnes { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .deux-colonnes > tbody > tr > td { width: 50%; vertical-align: top; padding: 0 8px 0 0; }
+        .deux-colonnes > tbody > tr > td + td { padding: 0 0 0 8px; }
 
         .footer { margin-top: 30px; font-size: 8pt; color: #999; text-align: center; }
     </style>
 </head>
 <body>
 
-    <h1>STATISTIQUES</h1>
+    <h1>{{ labo ? 'PRODUCTION LABO' : 'STATISTIQUES' }}</h1>
 
     <table class="header-table">
         <tr>
@@ -76,6 +87,24 @@
 
     <hr>
 
+    {% if filtres.date or filtres.lieu %}
+    <p class="filtres"><strong>Filtre :</strong>
+        {% if filtres.date %}retrait {{ filtres.date == aucun ? 'sans date' : 'le ' ~ filtres.date|date('d/m/Y') }}{% endif %}
+        {% if filtres.date and filtres.lieu %} · {% endif %}
+        {% if filtres.lieu %}{{ filtres.lieu == aucun ? 'sans lieu' : (options.lieux[filtres.lieu] ?? {nom: '?'}).nom }}{% endif %}
+    </p>
+    {% endif %}
+
+    {% if labo %}
+    <table class="kpi-table">
+        <tr>
+            <td><div class="kpi-label">Commandes</div><div class="kpi-value">{{ stats.totalCommandes }}</div></td>
+            <td><div class="kpi-label">Produits distincts</div><div class="kpi-value">{{ stats.decompte|length }}</div></td>
+            <td style="border:none;"></td>
+            <td style="border:none;"></td>
+        </tr>
+    </table>
+    {% else %}
     <table class="kpi-table">
         <tr>
             <td><div class="kpi-label">Commandes</div><div class="kpi-value">{{ stats.totalCommandes }}</div></td>
@@ -84,17 +113,40 @@
             <td><div class="kpi-label">Reste à encaisser</div><div class="kpi-value">{{ stats.resteAEncaisser|number_format(2, ',', ' ') }} €</div></td>
         </tr>
     </table>
+    {% endif %}
 
     {% if stats.totalCommandes > 0 %}
 
+    {% if not labo %}
     <div class="bloc">
         <h2>Indicateurs</h2>
         <table class="indic-table">
             <tr><td>Panier moyen</td><td class="r">{{ (stats.chiffreAffaires / stats.totalCommandes)|number_format(2, ',', ' ') }} €</td></tr>
             <tr><td>Taux d'acompte</td><td class="r">{{ stats.chiffreAffaires > 0 ? ((stats.totalAcomptes / stats.chiffreAffaires) * 100)|number_format(0) ~ ' %' : '—' }}</td></tr>
             <tr><td>Produits distincts</td><td class="r">{{ stats.decompte|length }}</td></tr>
+            <tr><td>Production</td><td class="r">{{ stats.nbFaites }} / {{ stats.nbLignes }} produits commandés faits</td></tr>
         </table>
     </div>
+
+    <div class="bloc">
+        <table class="deux-colonnes"><tr>
+            <td>
+                <h2>Par lieu de retrait</h2>
+                <table class="data-table">
+                    <thead><tr><th>Lieu</th><th class="c">Cmd.</th><th class="r">Total</th></tr></thead>
+                    <tbody>{% for row in caParLieu %}<tr><td>{{ row.lieu ?? 'Sans lieu' }}</td><td class="c">{{ row.nb_commandes }}</td><td class="r">{{ row.total|number_format(2, ',', ' ') }} €</td></tr>{% endfor %}</tbody>
+                </table>
+            </td>
+            <td>
+                <h2>Par catégorie</h2>
+                <table class="data-table">
+                    <thead><tr><th>Catégorie</th><th class="r">Total</th></tr></thead>
+                    <tbody>{% for row in caParCategorie %}<tr><td>{{ row.categorie ?? 'Sans catégorie' }}{{ row.nb_a_peser > 0 ? ' (+ à peser)' }}</td><td class="r">{{ row.total|number_format(2, ',', ' ') }} €</td></tr>{% endfor %}</tbody>
+                </table>
+            </td>
+        </tr></table>
+    </div>
+    {% endif %}
 
     {% if statsParDate|length > 0 %}
     <div class="bloc">
@@ -104,7 +156,7 @@
                 <tr>
                     <th>Date de retrait</th>
                     <th class="c" style="width:110px;">Commandes</th>
-                    <th class="r" style="width:120px;">Total</th>
+                    {% if not labo %}<th class="r" style="width:120px;">Total</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -112,7 +164,7 @@
                 <tr>
                     <td>{{ row.date_retrait|date('d/m/Y') }}</td>
                     <td class="c">{{ row.nb_commandes }}</td>
-                    <td class="r">{{ row.total|number_format(2, ',', ' ') }} €</td>
+                    {% if not labo %}<td class="r">{{ row.total|number_format(2, ',', ' ') }} €</td>{% endif %}
                 </tr>
                 {% endfor %}
             </tbody>
@@ -120,28 +172,40 @@
     </div>
     {% endif %}
 
-    <h2>Décompte par produit</h2>
+    {% set jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'] %}
+    {% set colonnesDates = stats.dates|length > 1 %}
+    {% set nbCol = 4 + (colonnesDates ? stats.dates|length : 0) + (labo ? 1 : 0) %}
+    <h2>{{ labo ? 'À produire' : 'Décompte par produit' }}</h2>
     <table class="data-table">
         <thead>
             <tr>
-                <th>Produit</th>
-                <th class="r" style="width:90px;">Quantité</th>
-                <th style="width:90px;">Unité</th>
+                {% if labo %}<th class="case"></th>{% endif %}
+                <th>Produit <span style="text-transform:none; letter-spacing:0; font-weight:normal;">(nb commandes × qté)</span></th>
+                {% if colonnesDates %}{% for d in stats.dates %}<th class="r" style="width:52px; white-space:nowrap;">{{ d == aucun ? 'Sans date' : jours[d|date('w')] ~ ' ' ~ d|date('d/m') }}</th>{% endfor %}{% endif %}
+                <th class="r" style="width:48px;">Total</th>
+                <th style="width:58px;">Unité</th>
+                <th class="r" style="width:62px;">Déjà fait</th>
             </tr>
         </thead>
+        {% for cat in stats.parCategorie %}
         <tbody>
-            {% for item in stats.decompte %}
+            <tr class="categorie"><td colspan="{{ nbCol }}">{{ cat.nom }}</td></tr>
+            {% for item in cat.produits %}
             <tr>
-                <td>{{ item.produit_nom }}</td>
-                <td class="r qte">{{ item.quantite }}</td>
+                {% if labo %}<td class="case">{% if item.nbFaites < item.nbLignes %}<span class="case-a-cocher"></span>{% else %}✓{% endif %}</td>{% endif %}
+                <td>{{ item.produit_nom }}<span class="sous">{% for d in item.detail %}{{ d[0] }}×{{ d[1] == 0 and item.unite == 'kg' ? 'à peser' : d[1]|round(3)|replace({'.': ','}) }}{{ not loop.last ? ' · ' }}{% endfor %}</span></td>
+                {% if colonnesDates %}{% for d in stats.dates %}<td class="r {{ item.parDate[d] is defined ? '' : 'vide' }}">{% if item.parDate[d] is not defined %}—{% elseif item.parDate[d] == 0 and item.unite == 'kg' %}à peser{% else %}{{ item.parDate[d]|round(3)|replace({'.': ','}) }}{% endif %}</td>{% endfor %}{% endif %}
+                <td class="r qte">{{ item.quantite|round(3)|replace({'.': ','}) }}</td>
                 <td>{{ item.unite }}</td>
+                <td class="r">{% if item.nbFaites == item.nbLignes %}tout{% elseif item.nbFaites == 0 %}<span style="color:#bbb;">—</span>{% elseif item.unite == 'kg' %}{{ item.nbFaites }}/{{ item.nbLignes }} cmd{% else %}{{ item.quantiteFaite|round(3)|replace({'.': ','}) }}{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>
+        {% endfor %}
     </table>
 
     {% else %}
-    <p class="empty">Aucune commande pour cette carte.</p>
+    <p class="empty">{{ filtres.date or filtres.lieu ? 'Aucune commande pour ces critères.' : 'Aucune commande pour cette carte.' }}</p>
     {% endif %}
 
     <div class="footer">
