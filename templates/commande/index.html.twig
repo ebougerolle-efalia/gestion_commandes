@@ -63,8 +63,8 @@
     <span><strong class="text-[#1c2434] tabular-nums">{{ totalAcomptes|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">d'acomptes</span></span>
     <span><strong class="text-red-600 tabular-nums" id="totalReste">{{ totalReste|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">à encaisser</span></span>
     {% if nbAPeser > 0 %}<span class="badge badge-alerte">{{ nbAPeser }} à peser</span>{% endif %}
-    <span class="badge badge-succes">{{ nbPretes }} prête{{ nbPretes > 1 ? 's' }}</span>
-    {% if commandes|length > 0 %}<span><strong class="text-[#1c2434] tabular-nums" id="nbRetirees">{{ commandes|filter(c => c.retiree)|length }}</strong> <span class="text-gray-500">/ {{ commandes|length }} retirée{{ commandes|length > 1 ? 's' }}</span></span>{% endif %}
+    <span class="badge badge-succes" id="nbPretes">{{ nbPretes }} prête{{ nbPretes > 1 ? 's' }}</span>
+    {% if commandes|length > 0 %}<span title="Selon la recherche et les filtres en cours"><strong class="text-[#1c2434] tabular-nums" id="nbRetirees">{{ commandes|filter(c => c.retiree)|length }}</strong> <span class="text-gray-500" id="surRetirees">/ {{ commandes|length }} retirée{{ commandes|length > 1 ? 's' }}</span></span>{% endif %}
 </div>
 
 {# ===== Table Card ===== #}
@@ -425,14 +425,26 @@ const puces = [...document.querySelectorAll('#filtres .puce')];
 const actives = famille => puces.filter(p => p.dataset.filtre === famille && p.getAttribute('aria-pressed') === 'true').map(p => p.dataset.valeur);
 const filtresActifs = () => puces.some(p => p.getAttribute('aria-pressed') === 'true');
 
+let baseRetraits = allEntries;
+function majNbRetirees() {
+    const nb = document.getElementById('nbRetirees');
+    if (!nb) return;   // carte sans commande
+    nb.textContent = baseRetraits.filter(r => r.dataset.aretirer === '0').length;
+    document.getElementById('surRetirees').textContent = `/ ${baseRetraits.length} retirée${baseRetraits.length > 1 ? 's' : ''}`;
+}
+
 function appliquerFiltres(garderPage) {
     const q = sansAccents(document.getElementById('searchCommandes').value.toLowerCase().trim());
     const dates = actives('date'), lieux = actives('lieu'), statuts = actives('statut');
-    filtered = allEntries.filter(row =>
+    const correspond = (row, statuts) =>
         (!q || sansAccents(row.dataset.search).includes(q))
         && (!dates.length || dates.includes(row.dataset.date))
         && (!lieux.length || lieux.includes(row.dataset.lieu))
-        && statuts.every(st => row.dataset[st] === '1'));
+        && statuts.every(st => row.dataset[st] === '1');
+    filtered = allEntries.filter(row => correspond(row, statuts));
+    // Compteur de retraits : mêmes filtres, sauf « À retirer » (qui donnerait toujours 0)
+    baseRetraits = allEntries.filter(row => correspond(row, statuts.filter(st => st !== 'aretirer')));
+    majNbRetirees();
     if (!garderPage) currentPage = 1;
     document.getElementById('btnReinitFiltres')?.classList.toggle('hidden', !filtresActifs());
     sessionStorage.setItem(CLE_FILTRES, JSON.stringify({ q: document.getElementById('searchCommandes').value, puces: puces.filter(p => p.getAttribute('aria-pressed') === 'true').map(p => p.dataset.filtre + ':' + p.dataset.valeur), perPage, page: currentPage }));
@@ -524,6 +536,8 @@ function majProduction(detailRow) {
     const prod = cmdRow.querySelector('[id^="prod-"]');
     if (prod) prod.innerHTML = badgeProduction(done, total);
     cmdRow.dataset.pasprete = total > 0 && done === total ? '0' : '1';
+    const nbPretes = allEntries.filter(r => r.dataset.pasprete === '0').length;
+    document.getElementById('nbPretes').textContent = `${nbPretes} prête${nbPretes > 1 ? 's' : ''}`;
 }
 
 // ===== RETRAIT (commande entière) =====
@@ -587,7 +601,7 @@ function majRetrait(cmdRow, detailRow, boutons, data) {
         detailRow.querySelectorAll('.production-badge').forEach(b => afficherFait(b, true));
         majProduction(detailRow);
     }
-    document.getElementById('nbRetirees').textContent = allEntries.filter(r => r.dataset.aretirer === '0').length;
+    majNbRetirees();
 }
 
 // Mêmes rendus que les macros Twig badgeReste / badgeProduction
