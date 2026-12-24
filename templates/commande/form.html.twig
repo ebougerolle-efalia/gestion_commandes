@@ -30,7 +30,7 @@
 
         {# Retrait : gros boutons, plus rapides au toucher que des listes déroulantes #}
         {% set dateActuelle = commande and commande.dateRetrait ? commande.dateRetrait|date('Y-m-d') : '' %}
-        {% set creneaux = ['Matin', 'Après-midi', 'Soir', '10h-12h', '12h-14h', '14h-16h', '16h-18h'] %}
+        {% set creneaux = ['Matin', 'Après-midi', 'Soir', '8h-10h', '10h-12h', '12h-14h', '14h-16h', '16h-18h'] %}
         {% if commande and commande.creneauRetrait and commande.creneauRetrait not in creneaux %}{% set creneaux = creneaux|merge([commande.creneauRetrait]) %}{% endif %}
         {% set jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'] %}
         <div class="rounded-2xl border border-gray-200 bg-white">
