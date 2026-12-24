@@ -101,11 +101,12 @@ class BackupService
             // Restaurer les commandes
             foreach ($data['commandes'] as $cmd) {
                 $this->conn->executeStatement(
-                    'INSERT INTO commandes (id, numero, numero_devis, nom_client, telephone, total, acompte, date_retrait, creneau_retrait, lieu_retrait_id, commentaire, date_creation, created_at, carte_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO commandes (id, numero, numero_devis, nom_client, telephone, total, acompte, date_retrait, creneau_retrait, lieu_retrait_id, retiree_le, commentaire, date_creation, created_at, carte_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         $cmd['id'], $cmd['numero'], $cmd['numero_facture'] ?? $cmd['numero_devis'] ?? null,
                         $cmd['nom_client'], $cmd['telephone'], $cmd['total'], $cmd['acompte'],
                         $cmd['date_retrait'] ?? null, $cmd['creneau_retrait'] ?? null, $cmd['lieu_retrait_id'] ?? null,
+                        $cmd['retiree_le'] ?? null,
                         $cmd['commentaire'] ?? null, $cmd['date_creation'],
                         $cmd['created_at'] ?? date('Y-m-d H:i:s'), $cmd['carte_id'] ?? 1,
                     ]
