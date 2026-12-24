@@ -49,16 +49,16 @@ class StatistiqueController extends AbstractController
         ]);
     }
 
-    /**
-     * PDF des statistiques de la carte (mêmes filtres que l'écran).
-     * ?labo=1 : version pour le labo / les salariés, sans aucun montant, avec une case à cocher par produit.
-     */
+    /** PDF des statistiques de la carte (mêmes filtres que l'écran) */
     #[Route('/statistiques/{carteId}/pdf', name: 'app_statistique_pdf')]
     public function pdf(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, GotenbergPdfInterface $gotenberg): Response
     {
         $carte = $this->carte($carteRepo, $carteId);
         $filtres = $this->filtres($request);
-        $labo = $request->query->getBoolean('labo');
+        if ($request->query->getBoolean('labo')) {
+            // Ancien lien de la fiche labo (favori) : ne pas sortir les montants à sa place
+            return $this->redirectToRoute('app_production_pdf', ['carteId' => $carteId] + $filtres);
+        }
 
         return $gotenberg->html()
             ->content('statistique/print.html.twig', [
@@ -70,13 +70,13 @@ class StatistiqueController extends AbstractController
                 'statsParDate' => $cmdRepo->getStatsParDate($carte, $filtres),
                 'caParLieu' => $cmdRepo->getCaParLieu($carte, $filtres),
                 'caParCategorie' => $cmdRepo->getCaParCategorie($carte, $filtres),
-                'labo' => $labo,
+                'labo' => false,
             ])
             ->paperSize(8.27, 11.69)          // A4 en pouces
             ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
             ->printBackground(true)
             ->preferCssPageSize(false)
-            ->fileName(($labo ? 'production-' : 'statistiques-') . $carte->getNom())
+            ->fileName('statistiques-' . $carte->getNom())
             ->generate()
             ->stream();
     }

@@ -1,6 +1,11 @@
 {% extends 'base.html.twig' %}
 {% block title %}Production — {{ carte.nom }}{% endblock %}
 {% block page_title %}Production{% endblock %}
+{% block page_actions %}{% if stats.totalCommandes > 0 %}
+    <a href="{{ path('app_production_pdf', {carteId: carte.id}|merge(filtres|filter(v => v != ''))) }}" target="_blank" class="btn btn-secondary" title="Fiche à imprimer pour le labo, sans montants, une case à cocher par produit (avec les filtres choisis)">
+        <i class="fas fa-print text-[11px]"></i> Fiche labo
+    </a>
+{% endif %}{% endblock %}
 
 {% macro nombre(v) %}{{ v|round(3)|replace({'.': ','}) }}{% endmacro %}
 
