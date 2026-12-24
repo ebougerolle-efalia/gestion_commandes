@@ -93,7 +93,8 @@ class Commande
     public function getAcompte(): float { return $this->acompte; }
     public function setAcompte(float $v): self { $this->acompte = $v; return $this; }
 
-    public function getReste(): float { return $this->total - $this->acompte; }
+    /** Reste à payer ; une commande retirée est soldée (l'acompte saisi, lui, n'est pas modifié) */
+    public function getReste(): float { return $this->isRetiree() ? 0.0 : $this->total - $this->acompte; }
 
     /** Nombre de produits à peser dont le poids n'est pas encore saisi (total provisoire tant qu'il y en a) */
     public function getNbAPeser(): int
@@ -119,7 +120,7 @@ class Commande
     public function getRetireeLe(): ?\DateTimeInterface { return $this->retireeLe; }
     public function isRetiree(): bool { return $this->retireeLe !== null; }
 
-    /** Valide le retrait de toute la commande : ce qui est remis au client est forcément « Fait » */
+    /** Valide le retrait de toute la commande : ce qui est remis au client est forcément « Fait », et payé (voir getReste) */
     public function validerRetrait(): self
     {
         $this->retireeLe ??= new \DateTime();
@@ -129,7 +130,7 @@ class Commande
         return $this;
     }
 
-    /** Annule le retrait ; les produits restent « Fait » */
+    /** Annule le retrait : le reste à payer est rétabli ; les produits restent « Fait » */
     public function annulerRetrait(): self { $this->retireeLe = null; return $this; }
 
     public function getCommentaire(): ?string { return $this->commentaire; }
