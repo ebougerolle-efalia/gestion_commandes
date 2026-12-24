@@ -134,7 +134,8 @@ class CommandeRepository extends ServiceEntityRepository
         [$where, $params] = $this->conditionsFiltres($filtres);
 
         $row = $conn->executeQuery(
-            "SELECT COUNT(*) as total_commandes, COALESCE(SUM(total), 0) as chiffre_affaires, COALESCE(SUM(acompte), 0) as total_acomptes
+            "SELECT COUNT(*) as total_commandes, COALESCE(SUM(total), 0) as chiffre_affaires, COALESCE(SUM(acompte), 0) as total_acomptes,
+                    COALESCE(SUM(CASE WHEN retiree_le IS NULL THEN total - acompte ELSE 0 END), 0) as reste_a_encaisser
              FROM commandes c WHERE c.carte_id = ? $where",
             [$carte->getId(), ...$params]
         )->fetchAssociative();
@@ -217,7 +218,7 @@ class CommandeRepository extends ServiceEntityRepository
             'totalCommandes' => (int) $row['total_commandes'],
             'chiffreAffaires' => (float) $row['chiffre_affaires'],
             'totalAcomptes' => (float) $row['total_acomptes'],
-            'resteAEncaisser' => (float) $row['chiffre_affaires'] - (float) $row['total_acomptes'],
+            'resteAEncaisser' => (float) $row['reste_a_encaisser'],   // commande retirée = soldée
             'decompte' => $decompte,
             'parCategorie' => array_values($parCategorie),
             'dates' => $dates,

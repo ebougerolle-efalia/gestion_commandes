@@ -381,6 +381,8 @@ class CommandeController extends AbstractController
             'ok' => true,
             'retiree' => $commande->isRetiree(),
             'retireeLe' => $commande->getRetireeLe()?->format('d/m/Y'),
+            'reste' => $commande->getReste(),
+            'nbAPeser' => $commande->getNbAPeser(),
         ]);
     }
 

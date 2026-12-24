@@ -51,8 +51,8 @@
 {% macro badgeRetiree(cmd) %}<span class="retiree-badge badge badge-succes" {{ cmd.retiree ? '' : 'hidden' }}><i class="fas fa-check text-[10px]"></i> <span class="retiree-texte">Retirée{{ cmd.retiree ? ' le ' ~ cmd.retireeLe|date('d/m/Y') }}</span></span>{% endmacro %}
 
 {% block body %}
-{% set totalCA = 0 %}{% set totalAcomptes = 0 %}
-{% for cmd in commandes %}{% set totalCA = totalCA + cmd.total %}{% set totalAcomptes = totalAcomptes + cmd.acompte %}{% endfor %}
+{% set totalCA = 0 %}{% set totalAcomptes = 0 %}{% set totalReste = 0 %}
+{% for cmd in commandes %}{% set totalCA = totalCA + cmd.total %}{% set totalAcomptes = totalAcomptes + cmd.acompte %}{% set totalReste = totalReste + cmd.reste %}{% endfor %}
 
 {% set nbAPeser = commandes|filter(c => c.nbAPeser > 0)|length %}
 {% set nbPretes = 0 %}{% for cmd in commandes %}{% if cmd.lignes|length > 0 and cmd.lignes|filter(l => not l.produitFait)|length == 0 %}{% set nbPretes = nbPretes + 1 %}{% endif %}{% endfor %}
@@ -61,7 +61,7 @@
     <span><strong class="text-[#1c2434] text-base tabular-nums">{{ commandes|length }}</strong> <span class="text-gray-500">commande{{ commandes|length > 1 ? 's' }}</span></span>
     <span><strong class="text-[#1c2434] tabular-nums">{{ totalCA|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">chiffre d'affaires</span></span>
     <span><strong class="text-[#1c2434] tabular-nums">{{ totalAcomptes|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">d'acomptes</span></span>
-    <span><strong class="text-red-600 tabular-nums">{{ (totalCA - totalAcomptes)|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">à encaisser</span></span>
+    <span><strong class="text-red-600 tabular-nums" id="totalReste">{{ totalReste|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">à encaisser</span></span>
     {% if nbAPeser > 0 %}<span class="badge badge-alerte">{{ nbAPeser }} à peser</span>{% endif %}
     <span class="badge badge-succes">{{ nbPretes }} prête{{ nbPretes > 1 ? 's' }}</span>
     {% if commandes|length > 0 %}<span><strong class="text-[#1c2434] tabular-nums" id="nbRetirees">{{ commandes|filter(c => c.retiree)|length }}</strong> <span class="text-gray-500">/ {{ commandes|length }} retirée{{ commandes|length > 1 ? 's' }}</span></span>{% endif %}
@@ -146,7 +146,7 @@
                 {% set pret = cmd.lignes|length > 0 and cmd.lignes|filter(l => not l.produitFait)|length == 0 %}
                 <tr class="cmd-row group hover:bg-gray-50/80 cursor-pointer transition-colors" data-detail="detail-{{ cmd.id }}" data-search="{{ cmd.numero|lower }} {{ cmd.nomClient|lower }} {{ cmd.telephone }} {{ cmd.lieuRetrait ? cmd.lieuRetrait.nom|lower }}"
                     data-date="{{ cmd.dateRetrait ? cmd.dateRetrait|date('Y-m-d') : 'aucune' }}" data-lieu="{{ cmd.lieuRetrait ? 'l' ~ cmd.lieuRetrait.id : 'aucun' }}"
-                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}" data-aretirer="{{ cmd.retiree ? 0 : 1 }}">
+                    data-apeser="{{ cmd.nbAPeser > 0 ? 1 : 0 }}" data-nonsolde="{{ cmd.nbAPeser > 0 or cmd.reste > 0 ? 1 : 0 }}" data-pasprete="{{ pret ? 0 : 1 }}" data-aretirer="{{ cmd.retiree ? 0 : 1 }}" data-reste="{{ cmd.reste }}">
                     <td class="py-3.5 pl-5 pr-2">
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
@@ -536,7 +536,7 @@ document.querySelectorAll('.retrait-btn').forEach(btn => {
         if (retiree) {
             // Un clic suffit, sauf si quelque chose semble oublié
             const alertes = [];
-            if (cmdRow.dataset.apeser === '1') alertes.push('- des produits ne sont pas encore pesés (total provisoire)');
+            if (cmdRow.dataset.apeser === '1') alertes.push('- des produits ne sont pas encore pesés : le montant à encaisser est provisoire');
             if (cmdRow.dataset.pasprete === '1') alertes.push('- des produits sont encore « À faire » (ils passeront à « Fait »)');
             if (alertes.length && !confirm('Valider quand même le retrait ?\n\n' + alertes.join('\n'))) return;
         } else if (!confirm('Annuler le retrait de cette commande ?')) return;
@@ -556,12 +556,20 @@ document.querySelectorAll('.retrait-btn').forEach(btn => {
         }
     });
 });
+// Reste à payer de la commande et total « à encaisser »
+function majPaiement(cmdRow, data) {
+    cmdRow.querySelector('[id^="reste-"]').innerHTML = badgeReste(data.reste, data.nbAPeser);
+    cmdRow.dataset.reste = data.reste;
+    cmdRow.dataset.nonsolde = data.nbAPeser > 0 || data.reste > 0 ? '1' : '0';
+    document.getElementById('totalReste').textContent = eur(allEntries.reduce((t, r) => t + Number(r.dataset.reste), 0));
+}
 function majRetrait(cmdRow, detailRow, boutons, data) {
     cmdRow.dataset.aretirer = data.retiree ? '0' : '1';
     cmdRow.querySelectorAll('.retiree-badge').forEach(b => {
         b.hidden = !data.retiree;
         b.querySelector('.retiree-texte').textContent = 'Retirée' + (data.retiree ? ' le ' + data.retireeLe : '');
     });
+    majPaiement(cmdRow, data);
     const libelle = data.retiree ? 'Annuler le retrait' : 'Valider le retrait';
     boutons.forEach(b => {
         b.setAttribute('aria-pressed', data.retiree ? 'true' : 'false');
@@ -625,10 +633,8 @@ document.querySelectorAll('.poids-input').forEach(input => {
                 ? `<span class="text-sm text-gray-500 tabular-nums">${data.total > 0 ? eur(data.total) : '—'}</span><span class="block text-xs text-amber-600">provisoire</span>`
                 : `<span class="text-sm font-semibold text-[#1c2434] tabular-nums">${eur(data.total)}</span>`;
             if (etat) etat.innerHTML = poids > 0 ? '<span class="text-green-600"><i class="fas fa-check text-[10px]"></i> pesé, enregistré</span>' : '<span class="text-gray-500">poids effacé</span>';
-            const resteCell = cmdRow.querySelector('[id^="reste-"]');
-            if (resteCell) resteCell.innerHTML = badgeReste(data.reste, data.nbAPeser);
             cmdRow.dataset.apeser = data.nbAPeser > 0 ? '1' : '0';
-            cmdRow.dataset.nonsolde = data.nbAPeser > 0 || data.reste > 0 ? '1' : '0';
+            majPaiement(cmdRow, data);
             this.classList.add('border-green-400', 'bg-green-50');
             setTimeout(() => { this.classList.remove('border-green-400', 'bg-green-50'); this.classList.add('border-amber-300', 'bg-amber-50'); }, 800);
         } catch(e) {

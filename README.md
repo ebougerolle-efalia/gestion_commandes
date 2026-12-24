@@ -137,7 +137,7 @@ gestion_commandes/
 |-------|---------|-------------|
 | `/api/produits/recherche?q=...&carteId=...` | GET | Autocomplétion produits |
 | `/api/production/{ligneId}` | POST | Toggle production (fait/pas fait) |
-| `/api/commandes/{id}/retrait` | POST | Valider / annuler le retrait d'une commande entière |
+| `/api/commandes/{id}/retrait` | POST | Valider / annuler le retrait d'une commande entière (la solde) |
 | `/api/ligne/{ligneId}/poids` | POST | Mise à jour poids produit à peser |
 | `/api/commandes/{carteId}/devis/{id}` | POST | Générer numéro de devis |
 

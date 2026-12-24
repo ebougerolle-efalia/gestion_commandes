@@ -500,10 +500,12 @@ function updateRecap(total) {
     }
 
     const acompte = parseFloat(document.querySelector('[name="acompte"]').value) || 0;
+    const retiree = {{ commande and commande.retiree ? 'true' : 'false' }};   // commande retirée = soldée
     if (acompte > 0) {
         html += `<div class="flex justify-between text-sm text-gray-500 mt-2"><span>Acompte</span><span>− ${eur(acompte)}</span></div>`;
-        html += `<div class="flex justify-between text-sm font-semibold text-red-600 mt-1"><span>Reste</span><span>${eur(total - acompte)}</span></div>`;
+        if (!retiree) html += `<div class="flex justify-between text-sm font-semibold text-red-600 mt-1"><span>Reste</span><span>${eur(total - acompte)}</span></div>`;
     }
+    if (retiree) html += '<div class="flex justify-between text-sm font-semibold text-green-600 mt-1"><span>Soldé (commande retirée)</span><span>✓</span></div>';
 
     panel.innerHTML = html;
 }
