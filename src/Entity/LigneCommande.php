@@ -43,6 +43,14 @@ class LigneCommande
     #[ORM\Column(type: 'float', options: ['default' => 0])]
     private float $nombreParts = 0;
 
+    /** Produit à peser commandé au poids (copie du réglage produit à la saisie) */
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $commandeAuPoids = false;
+
+    /** Poids demandé par le client, en grammes (produits commandés au poids) — informatif, n'entre pas dans le prix */
+    #[ORM\Column(type: 'float', options: ['default' => 0])]
+    private float $poidsCommande = 0;
+
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $commentaire = null;
 
@@ -77,6 +85,12 @@ class LigneCommande
 
     public function getNombreParts(): float { return $this->nombreParts; }
     public function setNombreParts(float $v): self { $this->nombreParts = $v; return $this; }
+
+    public function isCommandeAuPoids(): bool { return $this->commandeAuPoids; }
+    public function setCommandeAuPoids(bool $v): self { $this->commandeAuPoids = $v; return $this; }
+
+    public function getPoidsCommande(): float { return $this->poidsCommande; }
+    public function setPoidsCommande(float $v): self { $this->poidsCommande = $v; return $this; }
 
     public function getCommentaire(): ?string { return $this->commentaire; }
     public function setCommentaire(?string $v): self { $this->commentaire = $v; return $this; }

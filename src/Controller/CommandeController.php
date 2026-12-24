@@ -192,6 +192,8 @@ class CommandeController extends AbstractController
             $ligne->setUnite($ld['unite'] ?? 'pièce');
             $ligne->setAPeser(!empty($ld['aPeser']));
             $ligne->setNombreParts((float) ($ld['nombreParts'] ?? 0));
+            $ligne->setCommandeAuPoids(!empty($ld['aPeser']) && !empty($ld['commandeAuPoids']));
+            $ligne->setPoidsCommande((float) ($ld['poidsCommande'] ?? 0));
             $ligne->setCommentaire($ld['commentaire'] ?? null);
 
             $quantite = (float) ($ld['quantite'] ?? 1);

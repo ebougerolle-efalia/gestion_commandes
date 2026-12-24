@@ -43,6 +43,7 @@ class CarteService
             $prod->setPrix($prodSource->getPrix());
             $prod->setUnite($prodSource->getUnite());
             $prod->setAPeser($prodSource->isAPeser());
+            $prod->setCommandeAuPoids($prodSource->isCommandeAuPoids());
             $prod->setActif($prodSource->isActif());
             $prod->setCarte($nouvelle);
 

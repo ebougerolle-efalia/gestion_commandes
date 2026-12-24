@@ -35,7 +35,7 @@ class ProduitRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('p')
             ->leftJoin('p.categorie', 'c')
-            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'c.nom AS categorie')
+            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'p.commandeAuPoids', 'c.nom AS categorie')
             ->where('p.carte = :carte')
             ->andWhere('p.actif = true')
             ->andWhere('p.nom LIKE :q')
@@ -50,7 +50,7 @@ class ProduitRepository extends ServiceEntityRepository
     /**
      * Produits actifs de la carte, pour la recherche instantanée du formulaire de saisie.
      *
-     * @return array<int, array{id:int, code:string, nom:string, prix:float, unite:string, aPeser:bool, categorie:?string}>
+     * @return array<int, array{id:int, code:string, nom:string, prix:float, unite:string, aPeser:bool, commandeAuPoids:bool, categorie:?string}>
      */
     public function catalogue(Carte $carte): array
     {
@@ -61,10 +61,11 @@ class ProduitRepository extends ServiceEntityRepository
             'prix' => (float) $p['prix'],
             'unite' => $p['unite'],
             'aPeser' => (bool) $p['aPeser'],
+            'commandeAuPoids' => (bool) $p['commandeAuPoids'],
             'categorie' => $p['categorie'],
         ], $this->createQueryBuilder('p')
             ->leftJoin('p.categorie', 'c')
-            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'c.nom AS categorie')
+            ->select('p.id', 'p.code', 'p.nom', 'p.prix', 'p.unite', 'p.aPeser', 'p.commandeAuPoids', 'c.nom AS categorie')
             ->where('p.carte = :carte')
             ->andWhere('p.actif = true')
             ->setParameter('carte', $carte)

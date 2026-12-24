@@ -44,11 +44,11 @@
                     <td class="py-3 px-3 text-gray-500">{{ p.categorie ? p.categorie.nom : '—' }}</td>
                     <td class="py-3 px-3 text-right font-semibold text-gray-700">{{ p.prix|number_format(2, ',', ' ') }} €</td>
                     <td class="py-3 px-3 text-center text-gray-500">{{ p.unite }}</td>
-                    <td class="py-3 px-3 text-center">{% if p.aPeser %}<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-50"><i class="fas fa-balance-scale text-amber-500 text-[10px]"></i></span>{% endif %}</td>
+                    <td class="py-3 px-3 text-center">{% if p.aPeser %}<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-50" title="{{ p.commandeAuPoids ? 'À peser, commandé au poids (en grammes)' : 'À peser, commandé en parts' }}"><i class="fas fa-balance-scale text-amber-500 text-[10px]"></i></span>{% if p.commandeAuPoids %} <span class="text-xs text-gray-500">g</span>{% endif %}{% endif %}</td>
                     <td class="py-3 px-3 text-center">{% if not p.actif %}<span class="badge badge-neutre">Inactif</span>{% endif %}</td>
                     <td class="py-3 px-5 text-center">
                         <div class="inline-flex items-center gap-1">
-                            <button onclick="editProduit({{ p.id }}, {{ p.nom|json_encode }}, {{ p.prix }}, {{ p.unite|json_encode }}, {{ p.aPeser?'true':'false' }}, {{ p.actif?'true':'false' }}, {{ p.categorie?p.categorie.id:'null' }})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors"><i class="fas fa-pencil-alt text-xs"></i></button>
+                            <button onclick="editProduit({{ p.id }}, {{ p.nom|json_encode }}, {{ p.prix }}, {{ p.unite|json_encode }}, {{ p.aPeser?'true':'false' }}, {{ p.commandeAuPoids?'true':'false' }}, {{ p.actif?'true':'false' }}, {{ p.categorie?p.categorie.id:'null' }})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors"><i class="fas fa-pencil-alt text-xs"></i></button>
                             <form method="post" action="{{ path('app_produit_delete', {carteId: carte.id, id: p.id}) }}" class="inline" onsubmit="return confirm('Supprimer ?')"><button class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"><i class="fas fa-trash text-xs"></i></button></form>
                         </div>
                     </td>
@@ -77,6 +77,7 @@
         </div>
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Catégorie</label><select name="categorie_id" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 bg-white"><option value="">— Sans —</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.nom }}</option>{% endfor %}</select></div>
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="a_peser" value="1" class="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500/20"><span class="text-sm text-gray-600">Produit à peser (prix au kg)</span></label>
+        <label class="flex items-center gap-2.5 cursor-pointer pl-6"><input type="checkbox" name="commande_au_poids" value="1" class="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500/20"><span class="text-sm text-gray-600">Commandé au poids (en grammes, sinon en parts)</span></label>
     </div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
 </form></div>
@@ -93,6 +94,7 @@
         </div>
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Catégorie</label><select name="categorie_id" id="editCat" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 bg-white"><option value="">— Sans —</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.nom }}</option>{% endfor %}</select></div>
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="a_peser" value="1" id="editAPeser" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">À peser</span></label>
+        <label class="flex items-center gap-2.5 cursor-pointer pl-6"><input type="checkbox" name="commande_au_poids" value="1" id="editCommandeAuPoids" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Commandé au poids (en grammes, sinon en parts)</span></label>
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="actif" value="1" id="editActif" checked class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Actif</span></label>
     </div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
@@ -101,12 +103,13 @@
 
 {% block javascripts %}
 <script>
-function editProduit(id, nom, prix, unite, aPeser, actif, catId) {
+function editProduit(id, nom, prix, unite, aPeser, commandeAuPoids, actif, catId) {
     document.getElementById('editForm').action = `/produits/{{ carte.id }}/modifier/${id}`;
     document.getElementById('editNom').value = nom;
     document.getElementById('editPrix').value = prix;
     document.getElementById('editUnite').value = unite;
     document.getElementById('editAPeser').checked = aPeser;
+    document.getElementById('editCommandeAuPoids').checked = commandeAuPoids;
     document.getElementById('editActif').checked = actif;
     document.getElementById('editCat').value = catId || '';
     const m = document.getElementById('editModal');

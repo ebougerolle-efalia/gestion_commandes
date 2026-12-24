@@ -131,8 +131,11 @@
                 </td>
                 <td class="c">
                     {% if ligne.aPeser %}
-                        {% if ligne.nombreParts > 0 %}{{ ligne.nombreParts }} part{{ ligne.nombreParts > 1 ? 's' : '' }}{% endif %}
-                        {% if ligne.quantite > 0 %}{% if ligne.nombreParts > 0 %}<br>{% endif %}<span class="peser">{{ ligne.quantite }} kg</span>{% elseif ligne.nombreParts == 0 %}<span class="peser">À peser</span>{% endif %}
+                        {% set demande = ligne.commandeAuPoids
+                            ? (ligne.poidsCommande > 0 ? ligne.poidsCommande|number_format(0, ',', ' ') ~ ' g' : '')
+                            : (ligne.nombreParts > 0 ? ligne.nombreParts ~ ' part' ~ (ligne.nombreParts > 1 ? 's' : '') : '') %}
+                        {{ demande }}
+                        {% if ligne.quantite > 0 %}{% if demande %}<br>{% endif %}<span class="peser">{{ ligne.quantite }} kg</span>{% elseif not demande %}<span class="peser">À peser</span>{% endif %}
                     {% else %}
                         {{ ligne.quantite }} {{ ligne.unite }}
                     {% endif %}

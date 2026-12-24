@@ -114,8 +114,9 @@ class CommandeRepository extends ServiceEntityRepository
      * Statistiques pour une carte, éventuellement filtrées par date / lieu de retrait.
      *
      * Le décompte par produit donne, pour chaque produit :
-     *  - quantite : le total (parts pour les produits à peser ; kg pesés pour ceux commandés au poids,
-     *    sans parts, 0 tant qu'ils ne sont pas pesés ; sinon quantité dans l'unité du produit)
+     *  - quantite : le total (parts pour les produits à peser ; kg demandés pour ceux commandés au poids,
+     *    ou kg pesés si le poids demandé n'est pas connu, 0 tant qu'ils ne sont pas pesés ;
+     *    sinon quantité dans l'unité du produit)
      *  - parDate  : quantité par date de retrait ('Y-m-d', ou FILTRE_AUCUN pour les commandes sans date)
      *  - quantiteFaite / reste : quantité déjà marquée « Fait » et ce qu'il reste à produire
      *  - nbLignes / nbFaites : nombre de commandes concernées / déjà faites
@@ -140,12 +141,17 @@ class CommandeRepository extends ServiceEntityRepository
             [$carte->getId(), ...$params]
         )->fetchAssociative();
 
-        // Produits à peser : décompte en parts commandées ; commandés au poids (0 part) : en kg pesés.
+        // Produits à peser : décompte en parts commandées ; commandés au poids : en kg demandés
+        // (poids_commande est en grammes), ou en kg pesés si le poids demandé n'est pas connu (0 part).
         // Sinon en quantité/unité. La catégorie vient du produit de la carte (même code).
         $lignes = $conn->executeQuery(
             "SELECT lc.produit_code, lc.produit_nom, lc.produit_fait,
-                    CASE WHEN lc.a_peser = 1 AND lc.nombre_parts > 0 THEN lc.nombre_parts ELSE lc.quantite END as quantite,
-                    CASE WHEN lc.a_peser = 1 THEN (CASE WHEN lc.nombre_parts > 0 THEN 'parts' ELSE 'kg' END) ELSE lc.unite END as unite,
+                    CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 AND lc.poids_commande > 0 THEN lc.poids_commande / 1000.0
+                         WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN lc.nombre_parts
+                         ELSE lc.quantite END as quantite,
+                    CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN 'parts'
+                         WHEN lc.a_peser = 1 THEN 'kg'
+                         ELSE lc.unite END as unite,
                     c.id as commande_id, c.numero, c.nom_client, c.date_retrait, l.nom as lieu,
                     cat.nom as categorie, cat.ordre as categorie_ordre
              FROM lignes_commande lc
