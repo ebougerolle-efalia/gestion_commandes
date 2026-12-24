@@ -6,24 +6,11 @@
     <a href="{{ path('app_statistique_pdf', {carteId: carte.id}|merge(paramsFiltres)) }}" target="_blank" class="btn btn-secondary" title="Statistiques en PDF (avec les filtres choisis)">
         <i class="fas fa-file-pdf text-[11px]"></i> Imprimer
     </a>
-    <a href="{{ path('app_statistique_pdf', {carteId: carte.id}|merge(paramsFiltres)|merge({labo: 1})) }}" target="_blank" class="btn btn-secondary" title="Feuille de production pour le labo, sans montants, une case à cocher par produit (avec les filtres choisis)">
-        <i class="fas fa-utensils text-[11px]"></i> Imprimer labo
-    </a>
     <a href="{{ path('app_statistique_export', {carteId: carte.id}|merge(paramsFiltres)) }}" class="btn btn-secondary" title="Décompte par produit, à ouvrir dans Excel (avec les filtres choisis)">
         <i class="fas fa-file-excel text-[11px]"></i> <span class="hidden sm:inline">Excel</span>
     </a>
 {% endblock %}
 
-{% block stylesheets %}
-<style>
-    .puce { display:inline-flex; align-items:center; gap:.35rem; height:2.25rem; padding:0 .8rem; border:1px solid #e5e7eb; border-radius:9999px; background:#fff; color:#4b5563; font-size:.8125rem; white-space:nowrap; transition:background-color .15s, border-color .15s; }
-    .puce:hover { border-color:#93c5fd; }
-    .puce[aria-current="true"] { background:#1c2434; border-color:#1c2434; color:#fff; font-weight:600; }
-    .puce .nb { font-size:.75rem; opacity:.6; font-variant-numeric:tabular-nums; }
-</style>
-{% endblock %}
-
-{% macro lien(carteId, date, lieu) %}{{ path('app_statistique_index', {carteId: carteId}|merge({date: date, lieu: lieu}|filter(v => v != ''))) }}{% endmacro %}
 {% macro nombre(v) %}{{ v|round(3)|replace({'.': ','}) }}{% endmacro %}
 {% macro evolution(actuel, autre) %}
     {% if autre > 0 %}{% set e = (actuel - autre) / autre * 100 %}<span class="text-xs font-semibold {{ e >= 0 ? 'text-green-600' : 'text-red-600' }}">{{ e >= 0 ? '+' : '−' }}{{ e|abs|number_format(0) }} %</span>{% endif %}
@@ -35,105 +22,18 @@
 {% for d in stats.dates %}{% set libelleDate = libelleDate|merge({(d): d == aucun ? 'Sans date' : jours[d|date('w')] ~ ' ' ~ d|date('d/m')}) %}{% endfor %}
 {% set colonnesDates = stats.dates|length > 1 %}
 
-{# ===== Filtres en puces ===== #}
-<div class="rounded-2xl border border-gray-200 bg-white px-5 py-3 mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filtres">
-    <span class="text-sm text-gray-500 mr-1"><i class="fas fa-calendar-day mr-1 text-gray-400 text-xs"></i>Retrait</span>
-    <a href="{{ _self.lien(carte.id, '', filtres.lieu) }}" class="puce" aria-current="{{ filtres.date == '' ? 'true' : 'false' }}">Toutes</a>
-    {% for date, nb in options.dates %}
-    <a href="{{ _self.lien(carte.id, date, filtres.lieu) }}" class="puce" aria-current="{{ filtres.date == date ? 'true' : 'false' }}">{{ jours[date|date('w')] }} {{ date|date('d/m') }} <span class="nb">{{ nb }}</span></a>
-    {% endfor %}
-    {% if options.sansDate > 0 %}<a href="{{ _self.lien(carte.id, aucun, filtres.lieu) }}" class="puce" aria-current="{{ filtres.date == aucun ? 'true' : 'false' }}">Sans date <span class="nb">{{ options.sansDate }}</span></a>{% endif %}
-    <span class="w-px h-6 bg-gray-200 mx-2"></span>
-    <span class="text-sm text-gray-500 mr-1"><i class="fas fa-map-marker-alt mr-1 text-gray-400 text-xs"></i>Lieu</span>
-    <a href="{{ _self.lien(carte.id, filtres.date, '') }}" class="puce" aria-current="{{ filtres.lieu == '' ? 'true' : 'false' }}">Tous</a>
-    {% for id, l in options.lieux %}
-    <a href="{{ _self.lien(carte.id, filtres.date, id) }}" class="puce" aria-current="{{ filtres.lieu == id ~ '' ? 'true' : 'false' }}">{{ l.nom }} <span class="nb">{{ l.nb }}</span></a>
-    {% endfor %}
-    {% if options.sansLieu > 0 %}<a href="{{ _self.lien(carte.id, filtres.date, aucun) }}" class="puce" aria-current="{{ filtres.lieu == aucun ? 'true' : 'false' }}">Sans lieu <span class="nb">{{ options.sansLieu }}</span></a>{% endif %}
-</div>
+{{ include('_filtres_retrait.html.twig', {route: 'app_statistique_index'}) }}
 
 {# ===== Indicateurs (une ligne) ===== #}
-{% set pctFait = stats.nbLignes > 0 ? (stats.nbFaites / stats.nbLignes * 100)|round : 0 %}
 <div class="mb-6 rounded-2xl border border-gray-200 bg-white px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
     <span><strong class="text-[#1c2434] text-base tabular-nums">{{ stats.totalCommandes }}</strong> <span class="text-gray-500">commande{{ stats.totalCommandes > 1 ? 's' }}</span></span>
     <span><strong class="text-[#1c2434] tabular-nums">{{ stats.chiffreAffaires|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">chiffre d'affaires</span></span>
     <span><strong class="text-[#1c2434] tabular-nums">{{ stats.totalAcomptes|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">d'acomptes{{ stats.chiffreAffaires > 0 ? ' (' ~ (stats.totalAcomptes / stats.chiffreAffaires * 100)|number_format(0) ~ ' %)' }}</span></span>
     <span><strong class="text-red-600 tabular-nums">{{ stats.resteAEncaisser|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">à encaisser</span></span>
     {% if stats.totalCommandes > 0 %}<span><strong class="text-[#1c2434] tabular-nums">{{ (stats.chiffreAffaires / stats.totalCommandes)|number_format(2, ',', ' ') }} €</strong> <span class="text-gray-500">panier moyen</span></span>{% endif %}
-    {% if stats.nbLignes > 0 %}
-    <span class="flex items-center gap-2" title="{{ stats.nbFaites }} produits commandés marqués « Fait » sur {{ stats.nbLignes }}">
-        <span class="text-gray-500">Production</span>
-        <span class="w-24 h-2 rounded-full bg-gray-100 overflow-hidden"><span class="block h-full bg-green-500" style="width: {{ pctFait }}%"></span></span>
-        <strong class="text-[#1c2434] tabular-nums">{{ pctFait }} %</strong>
-    </span>
-    {% endif %}
 </div>
 
 {% if stats.totalCommandes > 0 %}
-{# ===== Décompte par produit, groupé par catégorie ===== #}
-<div class="rounded-2xl border border-gray-200 bg-white mb-6">
-    <div class="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-list-ol mr-2 text-gray-400 text-sm"></i>Décompte par produit</h3>
-        <span class="text-xs text-gray-500">Sous chaque produit : nombre de commandes × quantité. Cliquer un produit pour voir ses commandes.</span>
-    </div>
-    <div class="overflow-x-auto">
-        <table class="w-full text-sm" id="tableDecompte">
-            <thead><tr class="border-b border-gray-100 text-xs font-medium uppercase tracking-wider text-gray-500">
-                <th class="py-3 pl-5 pr-1 w-6"></th>
-                <th class="py-3 px-2 text-left font-medium">Produit</th>
-                {% if colonnesDates %}{% for d in stats.dates %}<th class="py-3 px-3 text-right font-medium whitespace-nowrap normal-case tracking-normal">{{ libelleDate[d] }}</th>{% endfor %}{% endif %}
-                <th class="py-3 px-3 text-right font-medium">Total</th>
-                <th class="py-3 px-3 text-left font-medium">Unité</th>
-                <th class="py-3 px-5 text-left font-medium">Production</th>
-            </tr></thead>
-            {% for cat in stats.parCategorie %}
-            <tbody class="divide-y divide-gray-50">
-                <tr class="bg-gray-50/80"><td colspan="{{ 5 + (colonnesDates ? stats.dates|length : 0) }}" class="py-2 px-5 text-xs font-semibold uppercase tracking-wider text-gray-600">{{ cat.nom }} <span class="font-normal text-gray-400 normal-case tracking-normal">· {{ cat.produits|length }} produit{{ cat.produits|length > 1 ? 's' }}</span></td></tr>
-                {% for item in cat.produits %}
-                {% set id = 'decompte-' ~ loop.parent.loop.index ~ '-' ~ loop.index %}
-                <tr class="decompte-row hover:bg-gray-50/50 cursor-pointer" data-detail="{{ id }}">
-                    <td class="py-2.5 pl-5 pr-1 align-top pt-3.5"><i class="fas fa-chevron-right chevron text-gray-300 text-[10px] transition-transform"></i></td>
-                    <td class="py-2.5 px-2">
-                        <span class="text-gray-800">{{ item.produit_nom }}</span>
-                        <span class="block text-xs text-gray-500 mt-0.5">{% for d in item.detail %}<span class="whitespace-nowrap">{{ d[0] }}×{{ d[1] == 0 and item.unite == 'kg' ? 'à peser' : _self.nombre(d[1]) }}</span>{{ not loop.last ? ' · ' }}{% endfor %}</span>
-                    </td>
-                    {% if colonnesDates %}{% for d in stats.dates %}<td class="py-2.5 px-3 text-right tabular-nums {{ item.parDate[d] is defined ? 'text-gray-700' : 'text-gray-300' }}">{% if item.parDate[d] is not defined %}—{% elseif item.parDate[d] == 0 and item.unite == 'kg' %}<span class="text-xs font-medium text-amber-600">à peser</span>{% else %}{{ _self.nombre(item.parDate[d]) }}{% endif %}</td>{% endfor %}{% endif %}
-                    <td class="py-2.5 px-3 text-right font-semibold text-[#1c2434] tabular-nums">{{ _self.nombre(item.quantite) }}</td>
-                    <td class="py-2.5 px-3 text-gray-500">{{ item.unite }}</td>
-                    <td class="py-2.5 px-5 whitespace-nowrap">
-                        {% if item.nbFaites == item.nbLignes %}<span class="badge badge-succes"><i class="fas fa-check text-[10px]"></i> Tout fait</span>
-                        {% elseif item.nbFaites == 0 %}<span class="badge badge-neutre">À faire</span>
-                        {% elseif item.unite == 'kg' %}<span class="badge badge-alerte">{{ item.nbFaites }}/{{ item.nbLignes }} commandes</span>
-                        {% else %}<span class="badge badge-alerte">reste {{ _self.nombre(item.reste) }}</span> <span class="text-xs text-gray-500">sur {{ _self.nombre(item.quantite) }}</span>{% endif %}
-                    </td>
-                </tr>
-                <tr class="decompte-detail" id="{{ id }}" style="display:none">
-                    <td colspan="{{ 5 + (colonnesDates ? stats.dates|length : 0) }}" class="p-0">
-                        <div class="bg-[#f8fafc] border-l-[3px] border-blue-400 mx-4 mb-3 rounded-lg px-4 py-2">
-                            <table class="w-full text-[13px]">
-                                <thead><tr class="text-[11px] uppercase tracking-wider text-gray-500"><th class="py-1.5 text-left font-medium">Commande</th><th class="py-1.5 text-left font-medium">Client</th><th class="py-1.5 text-right font-medium">Quantité</th><th class="py-1.5 pl-4 text-left font-medium">Retrait</th><th class="py-1.5 pl-4 text-left font-medium">Production</th></tr></thead>
-                                <tbody class="divide-y divide-gray-100">
-                                {% for c in item.commandes %}
-                                <tr>
-                                    <td class="py-1.5"><a href="{{ path('app_commande_edit', {carteId: carte.id, id: c.commande_id}) }}" class="text-blue-600 hover:text-blue-800">{{ c.numero }}</a></td>
-                                    <td class="py-1.5 text-gray-700">{{ c.nom_client }}</td>
-                                    <td class="py-1.5 text-right font-semibold text-[#1c2434]">{% if c.quantite == 0 and item.unite == 'kg' %}<span class="font-medium text-amber-600">à peser</span>{% else %}{{ _self.nombre(c.quantite + 0) }} <span class="font-normal text-gray-500">{{ item.unite }}</span>{% endif %}</td>
-                                    <td class="py-1.5 pl-4 text-gray-600">{{ c.date_retrait ? c.date_retrait|date('d/m/Y') : '—' }}{% if c.lieu %} · {{ c.lieu }}{% endif %}</td>
-                                    <td class="py-1.5 pl-4">{% if c.produit_fait %}<span class="text-green-600 font-medium">✓ Fait</span>{% else %}<span class="text-gray-500">À faire</span>{% endif %}</td>
-                                </tr>
-                                {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            {% endfor %}
-        </table>
-    </div>
-</div>
-
 {# ===== Répartitions ===== #}
 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-6">
     <div class="rounded-2xl border border-gray-200 bg-white">
@@ -168,6 +68,34 @@
         </tbody></table>
     </div>
 </div>
+
+{# ===== Décompte par produit (le suivi de fabrication est sur la page Production) ===== #}
+<details class="group rounded-2xl border border-gray-200 bg-white mb-6" id="decompte">
+    <summary class="px-5 py-4 cursor-pointer list-none hover:bg-gray-50 rounded-2xl flex items-center gap-2 font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-chevron-right text-[10px] text-gray-400 transition-transform group-open:rotate-90"></i>Quantités par produit <span class="font-normal text-sm text-gray-500">({{ stats.decompte|length }})</span></summary>
+    <div class="overflow-x-auto border-t border-gray-100">
+        <table class="w-full text-sm">
+            <thead><tr class="border-b border-gray-100 text-xs font-medium uppercase tracking-wider text-gray-500">
+                <th class="py-3 px-5 text-left font-medium">Produit</th>
+                {% if colonnesDates %}{% for d in stats.dates %}<th class="py-3 px-3 text-right font-medium whitespace-nowrap normal-case tracking-normal">{{ libelleDate[d] }}</th>{% endfor %}{% endif %}
+                <th class="py-3 px-3 text-right font-medium">Total</th>
+                <th class="py-3 px-5 text-left font-medium">Unité</th>
+            </tr></thead>
+            {% for cat in stats.parCategorie %}
+            <tbody class="divide-y divide-gray-50">
+                <tr class="bg-gray-50/80"><td colspan="{{ 3 + (colonnesDates ? stats.dates|length : 0) }}" class="py-2 px-5 text-xs font-semibold uppercase tracking-wider text-gray-600">{{ cat.nom }}</td></tr>
+                {% for item in cat.produits %}
+                <tr>
+                    <td class="py-2.5 px-5 text-gray-800">{{ item.produit_nom }}</td>
+                    {% if colonnesDates %}{% for d in stats.dates %}<td class="py-2.5 px-3 text-right tabular-nums {{ item.parDate[d] is defined ? 'text-gray-700' : 'text-gray-300' }}">{% if item.parDate[d] is not defined %}—{% elseif item.parDate[d] == 0 and item.unite == 'kg' %}<span class="text-xs font-medium text-amber-600">à peser</span>{% else %}{{ _self.nombre(item.parDate[d]) }}{% endif %}</td>{% endfor %}{% endif %}
+                    <td class="py-2.5 px-3 text-right font-semibold text-[#1c2434] tabular-nums">{% if item.quantite == 0 and item.unite == 'kg' %}<span class="text-xs font-medium text-amber-600">à peser</span>{% else %}{{ _self.nombre(item.quantite) }}{% endif %}</td>
+                    <td class="py-2.5 px-5 text-gray-500">{{ item.unite }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% endfor %}
+        </table>
+    </div>
+</details>
 
 {# ===== Comparaison avec une autre carte ===== #}
 {% if autresCartes|length > 0 %}
@@ -218,16 +146,4 @@
 {% else %}
 <div class="text-center py-20"><i class="fas fa-chart-pie text-5xl text-gray-200 mb-4 block"></i><p class="text-gray-500">{{ filtres.date or filtres.lieu ? 'Aucune commande pour ces critères.' : 'Aucune commande pour cette carte.' }}</p></div>
 {% endif %}
-{% endblock %}
-
-{% block javascripts %}
-<script>
-// Clic sur un produit : déplier / replier la liste des commandes
-document.querySelectorAll('.decompte-row').forEach(row => row.addEventListener('click', () => {
-    const detail = document.getElementById(row.dataset.detail);
-    const ouvert = detail.style.display !== 'none';
-    detail.style.display = ouvert ? 'none' : '';
-    row.querySelector('.chevron').style.transform = ouvert ? '' : 'rotate(90deg)';
-}));
-</script>
 {% endblock %}

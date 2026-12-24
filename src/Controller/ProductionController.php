@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LigneCommandeRepository;
+use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -22,10 +23,7 @@ class ProductionController extends AbstractController
             throw $this->createNotFoundException('Carte non trouvée');
         }
 
-        $filtres = [
-            'date' => (string) $request->query->get('date', ''),
-            'lieu' => (string) $request->query->get('lieu', ''),
-        ];
+        $filtres = $this->filtres($request);
 
         return $this->render('production/index.html.twig', [
             'carte' => $carte,
@@ -35,6 +33,35 @@ class ProductionController extends AbstractController
             'aucun' => CommandeRepository::FILTRE_AUCUN,
             'stats' => $cmdRepo->getStats($carte, $filtres),
         ]);
+    }
+
+    /** Fiche labo en PDF : quantités à produire, sans aucun montant, avec les filtres de l'écran */
+    #[Route('/production/{carteId}/pdf', name: 'app_production_pdf', requirements: ['carteId' => '\d+'])]
+    public function pdf(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, GotenbergPdfInterface $gotenberg): Response
+    {
+        $carte = $carteRepo->find($carteId);
+        if (!$carte) {
+            throw $this->createNotFoundException('Carte non trouvée');
+        }
+        $filtres = $this->filtres($request);
+
+        return $gotenberg->html()
+            ->content('statistique/print.html.twig', [
+                'carte' => $carte,
+                'filtres' => $filtres,
+                'options' => $cmdRepo->getOptionsFiltres($carte),
+                'aucun' => CommandeRepository::FILTRE_AUCUN,
+                'stats' => $cmdRepo->getStats($carte, $filtres),
+                'statsParDate' => $cmdRepo->getStatsParDate($carte, $filtres),
+                'labo' => true,
+            ])
+            ->paperSize(8.27, 11.69)          // A4 en pouces
+            ->margins(0.59, 0.59, 0.59, 0.59) // ~15mm
+            ->printBackground(true)
+            ->preferCssPageSize(false)
+            ->fileName('production-' . $carte->getNom())
+            ->generate()
+            ->stream();
     }
 
     /**
@@ -53,5 +80,14 @@ class ProductionController extends AbstractController
             'ok' => true,
             'modifiees' => $repo->marquerProduction(array_map('intval', $data['lignes']), $data['produitFait']),
         ]);
+    }
+
+    /** @return array{date: string, lieu: string} */
+    private function filtres(Request $request): array
+    {
+        return [
+            'date' => (string) $request->query->get('date', ''),
+            'lieu' => (string) $request->query->get('lieu', ''),
+        ];
     }
 }

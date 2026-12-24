@@ -106,7 +106,7 @@ gestion_commandes/
 - Header fixe, contenu scrollable indépendamment
 
 ### Production et retraits
-- **Production** : par produit, « Tout marquer fait » en une fois, ou commande par commande
+- **Production** : par produit, « Tout marquer fait » en une fois, ou commande par commande, fiche labo PDF sans montants
 - **Retraits** : une fiche par commande (retraits du jour par défaut), produits à cocher un par un avant de valider
 - **Affluence** : retraits prévus par plage horaire (heure creuse à conseiller) et retraits effectués, à l'échelle de 15 min à un jour
 
@@ -131,7 +131,7 @@ gestion_commandes/
 - Duplication avec catégories/produits, renommage, suppression protégée
 
 ### Statistiques
-- KPI, panier moyen, taux d'acompte, décompte par produit, répartition par date
+- KPI, panier moyen, taux d'acompte, répartition par date, lieu et catégorie, quantités par produit (PDF, Excel), comparaison entre cartes
 
 ### Sauvegarde
 - Export/import JSON complet, compatible ancienne version Node.js (v2.0)
