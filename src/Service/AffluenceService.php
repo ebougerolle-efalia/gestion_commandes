@@ -9,7 +9,7 @@ class AffluenceService
 {
     /** Plages horaires : libellé => [heure de fin, plage proposée à la saisie (donc conseillable)] */
     private const PLAGES = [
-        'Avant 10h' => [10, false],
+        '8h-10h' => [10, true],
         '10h-12h' => [12, true],
         '12h-14h' => [14, true],
         '14h-16h' => [16, true],
@@ -19,7 +19,7 @@ class AffluenceService
 
     /** Créneaux larges : répartis à parts égales sur les plages qu'ils couvrent */
     private const LARGES = [
-        'Matin' => ['Avant 10h', '10h-12h'],
+        'Matin' => ['8h-10h', '10h-12h'],
         'Après-midi' => ['14h-16h', '16h-18h'],
         'Soir' => ['Après 18h'],
     ];
