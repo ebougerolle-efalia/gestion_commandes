@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block title %}Cartes{% endblock %}
 {% block page_title %}Cartes{% endblock %}
-{% block page_actions %}<button onclick="showModal('createModal')" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Nouvelle carte</button>{% endblock %}
+{% block page_actions %}<button onclick="showModal('importModal')" class="btn btn-secondary"><i class="fas fa-file-import text-[11px]"></i> Importer une carte</button> <button onclick="showModal('createModal')" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Nouvelle carte</button>{% endblock %}
 
 {% block body %}
 <p class="text-sm text-gray-500 mb-6">Les cartes permettent de gérer plusieurs événements (Noël, Pâques…) avec leurs propres produits et commandes.</p>
@@ -42,6 +42,18 @@
     <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]">Nouvelle carte</h3></div>
     <div class="p-6"><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom *</label><input type="text" name="nom" required placeholder="Ex: NOEL-2026" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('createModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Créer</button></div>
+</form></div>
+
+{# Import Modal #}
+<div id="importModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this)hideModal('importModal')">
+<form method="post" action="{{ path('app_carte_importer') }}" enctype="multipart/form-data" class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4">
+    <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]">Importer une carte</h3></div>
+    <div class="p-6 space-y-4">
+        <p class="text-xs text-gray-400">Crée une nouvelle carte avec ses catégories et produits depuis un fichier JSON. Les autres cartes et les commandes ne sont pas modifiées.</p>
+        <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Fichier JSON *</label><input type="file" name="fichier" accept=".json,application/json" required class="w-full text-sm text-gray-500"></div>
+        <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom de la carte</label><input type="text" name="nom" placeholder="Celui du fichier si vide" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+    </div>
+    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('importModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Importer</button></div>
 </form></div>
 
 {# Rename Modal #}
