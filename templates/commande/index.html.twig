@@ -15,7 +15,7 @@
 {# Reste à payer : « à peser » tant qu'un produit à peser n'a pas de poids (le total est alors provisoire) #}
 {% macro badgeReste(reste, nbAPeser) %}
     {% if nbAPeser > 0 %}
-        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-600" title="Total provisoire : {{ nbAPeser }} produit{{ nbAPeser > 1 ? 's' }} à peser">{% if reste > 0 %}{{ reste|number_format(2, ',', ' ') }} € + {% endif %}à peser</span>
+        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-600" title="Total provisoire : {{ nbAPeser }} produit{{ nbAPeser > 1 ? 's' }} à peser">{% if reste > 0 %}{{ reste|number_format(2, ',', ' ') }} €{% else %}à peser{% endif %}</span>{% if reste > 0 %}<span class="block text-[11px] font-medium text-amber-600 mt-0.5">+ à peser</span>{% endif %}
     {% elseif reste > 0 %}
         <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600">{{ reste|number_format(2, ',', ' ') }} €</span>
     {% else %}
@@ -151,7 +151,7 @@
                         <i class="fas fa-chevron-right chevron-icon text-gray-300 group-hover:text-gray-500 text-[10px]"></i>
                     </td>
                     <td class="py-3.5 px-3 whitespace-nowrap">
-                        <span class="text-sm"><span class="hidden sm:inline text-gray-400">{{ cmd.numero|split('-')|slice(0, -1)|join('-') }}-</span><span class="font-semibold text-[#1c2434]">{{ cmd.numero|split('-')|last }}</span></span>
+                        <span class="text-sm" title="{{ cmd.numero }}"><span class="hidden 2xl:inline text-gray-400">{{ cmd.numero|split('-')|slice(0, -1)|join('-') }}-</span><span class="font-semibold text-[#1c2434]">{{ cmd.numero|split('-')|last }}</span></span>
                         {% if cmd.numeroDevis %}<br><span class="text-[11px] text-gray-400">{{ cmd.numeroDevis }}</span>{% endif %}
                     </td>
                     <td class="py-3.5 px-3">
@@ -191,17 +191,17 @@
                             {% set titreRetrait = cmd.retiree ? 'Annuler le retrait' : 'Valider le retrait' %}
                             <button type="button" class="retrait-btn retrait-icone w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors" data-commande-id="{{ cmd.id }}" aria-pressed="{{ cmd.retiree ? 'true' : 'false' }}" title="{{ titreRetrait }}" aria-label="{{ titreRetrait }}"><i class="fas fa-circle-check text-sm"></i></button>
                             <a href="{{ path('app_commande_edit', {carteId: carte.id, id: cmd.id}) }}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors" title="Modifier"><i class="fas fa-pencil-alt text-xs"></i></a>
-                            <a href="{{ path('app_commande_pdf', {carteId: carte.id, id: cmd.id}) }}" target="_blank" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" title="PDF"><i class="fas fa-file-pdf text-xs"></i></a>
-                            <button onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}', {{ cmd.numero|json_encode }})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Supprimer"><i class="fas fa-trash text-xs"></i></button>
+                            <a href="{{ path('app_commande_pdf', {carteId: carte.id, id: cmd.id}) }}" target="_blank" class="hidden 2xl:inline-flex w-8 h-8 items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" title="PDF"><i class="fas fa-file-pdf text-xs"></i></a>
+                            <button onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}', {{ cmd.numero|json_encode }})" class="hidden 2xl:inline-flex w-8 h-8 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Supprimer"><i class="fas fa-trash text-xs"></i></button>
                         </div>
                     </td>
                 </tr>
                 {# Detail row #}
                 <tr class="detail-row" id="detail-{{ cmd.id }}" style="display:none">
                     <td colspan="10" class="p-0">
-                        <div class="bg-[#f8fafc] px-6 py-4 border-l-[3px] border-blue-400 mx-4 mb-3 rounded-lg">
-                            <div class="sm:hidden flex gap-2 mb-3">
-                                <a href="{{ path('app_commande_edit', {carteId: carte.id, id: cmd.id}) }}" class="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-white px-3 py-2.5 text-sm font-medium"><i class="fas fa-pencil-alt text-xs"></i> Modifier</a>
+                        <div class="bg-[#f8fafc] px-3 sm:px-6 py-4 border-l-[3px] border-blue-400 mx-2 sm:mx-4 mb-3 rounded-lg">
+                            <div class="2xl:hidden flex gap-2 mb-3">
+                                <a href="{{ path('app_commande_edit', {carteId: carte.id, id: cmd.id}) }}" class="sm:hidden flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-white px-3 py-2.5 text-sm font-medium"><i class="fas fa-pencil-alt text-xs"></i> Modifier</a>
                                 <a href="{{ path('app_commande_pdf', {carteId: carte.id, id: cmd.id}) }}" target="_blank" class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700"><i class="fas fa-file-pdf text-xs"></i> Fiche</a>
                                 <button type="button" onclick="confirmDelete('{{ path('app_commande_delete', {carteId: carte.id, id: cmd.id}) }}', {{ cmd.numero|json_encode }})" class="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm text-red-600" aria-label="Supprimer"><i class="fas fa-trash text-xs"></i></button>
                             </div>
@@ -213,7 +213,7 @@
                             </p>
                             {% if cmd.commentaire %}<p class="text-sm text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3"><i class="fas fa-comment-alt mr-1.5 text-amber-500"></i>{{ cmd.commentaire }}</p>{% endif %}
                             <table class="w-full text-sm">
-                                <thead><tr class="text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200/60"><th class="pb-2 text-left font-medium">Produit</th><th class="pb-2 text-center font-medium w-36">Qté / Poids</th><th class="pb-2 text-right font-medium w-24 hidden md:table-cell">P.U.</th><th class="pb-2 text-right font-medium w-28">Montant</th><th class="pb-2 text-center font-medium w-28">Production</th></tr></thead>
+                                <thead><tr class="text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200/60"><th class="pb-2 text-left font-medium">Produit</th><th class="pb-2 text-center font-medium w-24 sm:w-36">Qté / Poids</th><th class="pb-2 text-right font-medium w-24 hidden md:table-cell">P.U.</th><th class="pb-2 text-right font-medium w-28 hidden sm:table-cell">Montant</th><th class="pb-2 text-center font-medium w-20 sm:w-28">Production</th></tr></thead>
                                 <tbody class="divide-y divide-gray-100">
                                 {% for ligne in cmd.lignes %}
                                 <tr class="group/line" id="ligne-row-{{ ligne.id }}">
@@ -226,7 +226,7 @@
                                         {% if ligne.aPeser %}
                                         <div class="text-[13px] text-gray-600 mb-1">{{ ligne.commandeAuPoids and ligne.poidsCommande > 0 ? ligne.poidsCommande|number_format(0, ',', ' ') ~ ' g demandés' : ligne.nombreParts > 0 ? ligne.nombreParts ~ ' part' ~ (ligne.nombreParts > 1 ? 's' : '') : 'au poids' }}</div>
                                         <div class="flex items-center justify-center gap-1">
-                                            <input type="number" inputmode="decimal" aria-label="Poids en kg de {{ ligne.produitNom }}" class="poids-input w-24 h-10 text-center rounded-lg border border-amber-300 bg-amber-50 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30"
+                                            <input type="number" inputmode="decimal" aria-label="Poids en kg de {{ ligne.produitNom }}" class="poids-input w-[4.5rem] sm:w-24 h-10 text-center rounded-lg border border-amber-300 bg-amber-50 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30"
                                                    value="{{ ligne.quantite > 0 ? ligne.quantite : '' }}" min="0" step="0.001" placeholder="poids"
                                                    data-ligne-id="{{ ligne.id }}" data-prix="{{ ligne.prixUnitaire }}">
                                             <span class="text-xs text-gray-500">kg</span>
@@ -237,7 +237,7 @@
                                         {% endif %}
                                     </td>
                                     <td class="py-2.5 text-right text-gray-500 whitespace-nowrap hidden md:table-cell">{{ ligne.prixUnitaire|number_format(2, ',', ' ') }} €{% if ligne.aPeser %}/kg{% endif %}</td>
-                                    <td class="py-2.5 text-right font-semibold whitespace-nowrap" id="montant-{{ ligne.id }}">
+                                    <td class="py-2.5 text-right font-semibold whitespace-nowrap hidden sm:table-cell" id="montant-{{ ligne.id }}">
                                         {% if ligne.aPeser and ligne.montantPese == 0 %}
                                             <span class="text-amber-600 font-medium text-[13px]">À peser</span>
                                         {% else %}
@@ -245,7 +245,7 @@
                                         {% endif %}
                                     </td>
                                     <td class="py-2.5 text-center">
-                                        <button type="button" class="production-badge btn min-h-10 px-3 w-24 {{ ligne.produitFait ? 'fait' : '' }}"
+                                        <button type="button" class="production-badge btn min-h-10 px-2 sm:px-3 w-20 sm:w-24 {{ ligne.produitFait ? 'fait' : '' }}"
                                             data-ligne-id="{{ ligne.id }}" data-fait="{{ ligne.produitFait ? '1' : '0' }}" aria-pressed="{{ ligne.produitFait ? 'true' : 'false' }}"
                                             title="Cliquer pour marquer {{ ligne.produitFait ? 'à faire' : 'fait' }}">{{ ligne.produitFait ? '✓ Fait' : 'À faire' }}</button>
                                     </td>
@@ -648,7 +648,7 @@ function majRetrait(cmdRow, detailRow, data) {
 const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const eur = v => EUR.format(Number(v) || 0);
 function badgeReste(reste, nbAPeser) {
-    if (nbAPeser > 0) return `<span class="badge badge-alerte" title="Total provisoire : ${nbAPeser} produit${nbAPeser > 1 ? 's' : ''} à peser">${reste > 0 ? eur(reste) + ' + ' : ''}à peser</span>`;
+    if (nbAPeser > 0) return `<span class="badge badge-alerte" title="Total provisoire : ${nbAPeser} produit${nbAPeser > 1 ? 's' : ''} à peser">${reste > 0 ? eur(reste) : 'à peser'}</span>${reste > 0 ? '<span class="block text-[11px] font-medium text-amber-600 mt-0.5">+ à peser</span>' : ''}`;
     if (reste > 0) return `<span class="badge badge-danger">${eur(reste)}</span>`;
     return '<span class="badge badge-succes">Soldé</span>';
 }
