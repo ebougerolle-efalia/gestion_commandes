@@ -197,7 +197,7 @@
                 {% if colonnesDates %}{% for d in stats.dates %}<td class="r {{ item.parDate[d] is defined ? '' : 'vide' }}">{% if item.parDate[d] is not defined %}—{% elseif item.parDate[d] == 0 and item.unite == 'kg' %}à peser{% else %}{{ item.parDate[d]|round(3)|replace({'.': ','}) }}{% endif %}</td>{% endfor %}{% endif %}
                 <td class="r qte">{{ item.quantite|round(3)|replace({'.': ','}) }}</td>
                 <td>{{ item.unite }}</td>
-                <td class="r">{% if item.nbFaites == item.nbLignes %}tout{% elseif item.nbFaites == 0 %}<span style="color:#bbb;">—</span>{% elseif item.unite == 'kg' %}{{ item.nbFaites }}/{{ item.nbLignes }} cmd{% else %}{{ item.quantiteFaite|round(3)|replace({'.': ','}) }}{% endif %}</td>
+                <td class="r">{% if item.nbFaites == item.nbLignes %}tout{% elseif item.nbFaites == 0 %}<span style="color:#bbb;">—</span>{% elseif item.unite == 'kg' %}{{ item.nbCommandesFaites }}/{{ item.nbCommandes }} cmd{% else %}{{ item.quantiteFaite|round(3)|replace({'.': ','}) }}{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>

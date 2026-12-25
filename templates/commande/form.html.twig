@@ -137,6 +137,9 @@ const eur = v => EUR.format(Number(v) || 0);
 const nb = v => (Number(v) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 // Échappe le texte inséré dans le HTML (noms de produits, unités…)
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Déclarés ici : le panier d'une commande existante est affiché plus bas, avant les fonctions du panier
+const NOTE_OUVERTE = Symbol('noteOuverte');   // Symbol : ignoré par JSON.stringify (ni envoyé, ni compté comme modification)
+const noteRecap = l => l.commentaire ? ` <span class="block text-xs text-gray-500">→ ${esc(l.commentaire)}</span>` : '';
 // Quantité inhabituelle (ex. des grammes saisis à la place des parts) : demander confirmation
 const SEUIL_QTE = 20;
 const qteConfirmee = (q, nom, unite) => q <= SEUIL_QTE || confirm(`${nb(q)} ${unite} de « ${nom} » : c'est bien la bonne quantité ?`);
@@ -304,8 +307,9 @@ function ajouter(produit, qte) {
             commentaire: ''
         });
     } else {
-        // Produit normal : incrémenter si déjà présent
-        const ex = lignes.find(l => l.produitCode === selectedProduit.code);
+        // Produit normal : incrémenter si déjà présent (sur une ligne sans note : une ligne annotée
+        // est un plat à part, ex. « pour les grands-parents »)
+        const ex = lignes.find(l => l.produitCode === selectedProduit.code && !l.commentaire);
         if (ex) {
             ex.quantite += (qte || 1);
         } else {
@@ -389,7 +393,7 @@ function renderLignes() {
                 <td class="py-3 px-3 sm:px-5 text-gray-700">
                     ${esc(l.produitNom)}
                     <span class="ml-1 whitespace-nowrap text-[11px] font-medium bg-amber-100 text-amber-700 px-1.5 py-px rounded-full">À peser</span>
-                    ${lienRetirer(i)}
+                    ${outilsLigne(i)}
                 </td>
                 <td class="py-3 px-2 text-center">
                     <div class="flex items-center justify-center gap-1">
@@ -419,7 +423,7 @@ function renderLignes() {
                 <td class="py-3 px-3 sm:px-5 text-gray-700">
                     ${esc(l.produitNom)}
                     ${l.unite !== 'pièce' ? ' <span class="text-xs text-gray-500">(' + esc(l.unite) + ')</span>' : ''}
-                    ${lienRetirer(i)}
+                    ${outilsLigne(i)}
                 </td>
                 <td class="py-3 px-2 text-center">
                     <div class="flex items-center justify-center gap-1">
@@ -438,6 +442,8 @@ function renderLignes() {
         }
 
         tbody.appendChild(tr);
+        const note = rangeeNote(i);
+        if (note) { tr.style.borderBottomWidth = '0'; tbody.appendChild(note); }   // la note fait partie de la même ligne
     });
 
     if (!lignes.length) {
@@ -454,8 +460,60 @@ function renderLignes() {
     updateRecap(total);
 }
 
-// Sur téléphone, « Retirer » sous le nom du produit (pas de place pour une colonne en plus)
-function lienRetirer(i) { return `<button type="button" onclick="removeLigne(${i})" class="sm:hidden block mt-1 text-xs font-medium text-red-600 py-1">Retirer</button>`; }
+// Sous le nom du produit : la note de la ligne, « Séparer », et sur téléphone « Retirer » (pas de place pour une colonne en plus)
+function separable(l) {
+    return l.aPeser ? !l.commandeAuPoids && !(l.quantite > 0) && l.nombreParts >= 2 : l.quantite >= 2;
+}
+function outilsLigne(i) {
+    const l = lignes[i];
+    const liens = [
+        l.commentaire || l[NOTE_OUVERTE] ? '' : `<button type="button" onclick="ouvrirNote(${i})" class="text-xs font-medium text-gray-500 hover:text-blue-600 py-1"><i class="far fa-comment mr-1"></i>Note</button>`,
+        separable(l) ? `<button type="button" onclick="separer(${i})" title="Mettre 1 ${l.aPeser ? 'part' : esc(l.unite === 'pièce' ? 'pièce' : l.unite)} dans un plat à part (ex. 5 + 1)" class="text-xs font-medium text-gray-500 hover:text-blue-600 py-1"><i class="fas fa-code-branch mr-1"></i>Séparer</button>` : '',
+        `<button type="button" onclick="removeLigne(${i})" class="sm:hidden text-xs font-medium text-red-600 py-1">Retirer</button>`,
+    ].filter(Boolean).join('');
+    return liens ? `<div class="flex flex-wrap gap-x-4 mt-0.5">${liens}</div>` : '';
+}
+// Note de la ligne : sur une rangée à part, sur toute la largeur du panier (lisible aussi sur téléphone)
+function rangeeNote(i) {
+    const l = lignes[i];
+    if (!l.commentaire && !l[NOTE_OUVERTE]) return null;
+    const tr = document.createElement('tr');
+    tr.className = 'rangee-note';
+    tr.innerHTML = `<td colspan="5" class="pt-0 pb-3 px-3 sm:px-5">
+        <div class="flex items-center gap-2"><i class="far fa-comment text-gray-400 text-xs"></i>
+        <input type="text" maxlength="100" data-i="${i}" value="${esc(l.commentaire)}" placeholder="Note pour ce plat (ex. pour mamie)" aria-label="Note pour ${esc(l.produitNom)}"
+               class="note-ligne flex-1 max-w-md h-9 rounded-lg border border-gray-200 px-3 text-[13px] outline-none focus:border-blue-400 placeholder-gray-400"
+               oninput="noteLigne(${i}, this.value)"></div></td>`;
+    return tr;
+}
+const focusNote = i => document.querySelector(`#lignesBody .note-ligne[data-i="${i}"]`)?.focus();
+function ouvrirNote(i) {
+    lignes[i][NOTE_OUVERTE] = true;
+    renderLignes();
+    focusNote(i);
+}
+function noteLigne(i, v) {
+    // Pas de nouveau rendu (on garderait mal le curseur) : on met juste à jour les données envoyées et le récap
+    lignes[i].commentaire = v;
+    document.getElementById('lignesJson').value = JSON.stringify(lignes);
+    updateRecap(totalPanier());
+}
+// « Séparer » : 1 de moins sur la ligne, et une nouvelle ligne de 1 juste en dessous (ex. gratin 6 → 5 + 1),
+// avec sa propre note, son étiquette et sa case au retrait. La nouvelle ligne est neuve : ni id, ni état « Fait ».
+function separer(i) {
+    const l = lignes[i];
+    if (!separable(l)) return;
+    const { id, quantiteInitiale, ...copie } = l;
+    const nouvelle = { ...copie, commentaire: '', [NOTE_OUVERTE]: true };
+    if (l.aPeser) { l.nombreParts -= 1; nouvelle.nombreParts = 1; }
+    else { l.quantite -= 1; nouvelle.quantite = 1; }
+    lignes.splice(i + 1, 0, nouvelle);
+    renderLignes();
+    focusNote(i + 1);
+}
+function totalPanier() {
+    return lignes.reduce((s, l) => s + (l.aPeser ? (l.montantPese || 0) : Math.round(l.quantite * l.prixUnitaire * 100) / 100), 0);
+}
 
 // Boutons − / + du panier (le − ne retire jamais la ligne : il faut la croix)
 function boutonPas(i, sens, champ) {
@@ -521,13 +579,13 @@ function updateRecap(total) {
         if (l.aPeser) {
             const partsLabel = l.commandeAuPoids && l.poidsCommande > 0 ? `${nb(l.poidsCommande)} g · ` : l.nombreParts > 0 ? `${l.nombreParts} part${l.nombreParts > 1 ? 's' : ''} · ` : 'au poids · ';
             if (l.quantite > 0) {
-                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)} <span class="text-gray-500">(${nb(l.quantite)} kg)</span></span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(l.montantPese)}</span></div>`;
+                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)} <span class="text-gray-500">(${nb(l.quantite)} kg)</span>${noteRecap(l)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(l.montantPese)}</span></div>`;
             } else {
-                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)}</span><span class="text-amber-600 font-medium whitespace-nowrap">À peser</span></div>`;
+                html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${partsLabel}${esc(l.produitNom)}${noteRecap(l)}</span><span class="text-amber-600 font-medium whitespace-nowrap">À peser</span></div>`;
             }
         } else {
             const m = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
-            html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${nb(l.quantite)} × ${esc(l.produitNom)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(m)}</span></div>`;
+            html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${nb(l.quantite)} × ${esc(l.produitNom)}${noteRecap(l)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(m)}</span></div>`;
         }
     });
     html += '</div>';
@@ -550,13 +608,7 @@ function updateRecap(total) {
     panel.innerHTML = html;
 }
 
-document.querySelector('[name="acompte"]')?.addEventListener('input', () => {
-    const t = lignes.reduce((s, l) => {
-        if (l.aPeser) return s + (l.montantPese || 0);
-        return s + Math.round(l.quantite * l.prixUnitaire * 100) / 100;
-    }, 0);
-    updateRecap(t);
-});
+document.querySelector('[name="acompte"]')?.addEventListener('input', () => updateRecap(totalPanier()));
 
 // ===== RETRAIT : boutons de date et choix décochables =====
 const dateInput = document.getElementById('dateRetrait');
