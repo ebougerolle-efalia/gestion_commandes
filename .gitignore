@@ -20,3 +20,11 @@
 # Local tooling / artefacts
 /.claude/
 /commandes.zip
+
+# Captures, exports et sauvegardes produits par les tests : jamais dans le dépôt (public)
+/*.png
+/*.jpg
+/*.pdf
+/*.csv
+/*.json.bak
+/sauvegarde*.json

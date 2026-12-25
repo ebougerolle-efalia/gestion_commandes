@@ -91,6 +91,8 @@ else
   "$PHPBIN" bin/console doctrine:schema:update --force --no-interaction 2>/dev/null \
     || warn "doctrine:schema:update a échoué ; la base est peut-être déjà à jour."
 fi
+# Fiches clients des commandes qui n'en ont pas encore (sans effet si tout est rattaché)
+"$PHPBIN" bin/console app:clients:rattacher --no-interaction || warn "Rattachement des clients en échec."
 
 echo "--- Cache ---------------------------------------------------------------------"
 log "Vidage du cache…"

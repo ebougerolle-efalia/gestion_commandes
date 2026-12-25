@@ -32,7 +32,7 @@ L'application est accessible sur `http://localhost:8080`.
 
 ## Première utilisation
 
-1. Aller sur **Gestion des cartes** → Créer une carte (ex: "NOEL-2026")
+1. Aller sur **Cartes** → Créer une carte (ex: "NOEL-2026")
 2. Ou importer un backup JSON existant via **Sauvegarde** → Restaurer
 
 Les backups JSON sont **compatibles** avec l'ancienne version Node.js (format v2.0).
@@ -117,6 +117,12 @@ gestion_commandes/
 - Acomptes, reste à payer, date/créneau de retrait, commentaires
 - **Suivi de production** : boutons cliquables AJAX, compteur dans la ligne principale
 - **Produits à peser** : saisie du poids en kg (formulaire ou détail commande), calcul = poids × prix/kg
+
+### Clients
+- Fichier clients commun à toutes les cartes : nom, téléphone, email, note (allergies, habitudes)
+- Saisie d'une commande : recherche d'un client existant par nom ou téléphone, ou nouveau client créé à l'enregistrement (même nom et même téléphone = même fiche)
+- Fiche client : coordonnées, historique des commandes, « Nouvelle commande » préremplie ; fusion des doublons et suppression (admin)
+- Les commandes gardent leur copie du nom et du téléphone ; `app:clients:rattacher` (lancé à chaque déploiement) crée les fiches des commandes qui n'en ont pas
 
 ### Impression
 - **Fiche client** A4 complète

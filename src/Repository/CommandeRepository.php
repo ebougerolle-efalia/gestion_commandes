@@ -21,6 +21,7 @@ class CommandeRepository extends ServiceEntityRepository
     public function findByCarte(Carte $carte): array
     {
         return $this->createQueryBuilder('c')
+            ->leftJoin('c.client', 'cl')->addSelect('cl')   // fiche client affichée dans le détail : pas une requête par commande
             ->where('c.carte = :carte')
             ->setParameter('carte', $carte)
             ->orderBy('c.createdAt', 'DESC')
@@ -119,9 +120,10 @@ class CommandeRepository extends ServiceEntityRepository
      *    sinon quantité dans l'unité du produit)
      *  - parDate  : quantité par date de retrait ('Y-m-d', ou FILTRE_AUCUN pour les commandes sans date)
      *  - quantiteFaite / reste : quantité déjà marquée « Fait » et ce qu'il reste à produire
-     *  - nbLignes / nbFaites : nombre de commandes concernées / déjà faites
+     *  - nbLignes / nbFaites : nombre de lignes concernées / déjà faites (un plat séparé, ex. gratin 5 + 1, fait 2 lignes)
+     *  - nbCommandes / nbCommandesFaites : nombre de commandes concernées / dont toutes les lignes du produit sont faites
      *  - categorie, categorieOrdre : catégorie du produit sur la carte (null si aucune)
-     *  - detail   : [[nombre de commandes, quantité], ...] du plus gros au plus petit (ex. 3×6)
+     *  - detail   : [[nombre de lignes (plats), quantité], ...] du plus gros au plus petit (ex. 3×6)
      *  - commandes : les lignes concernées (n°, client, quantité, date, lieu, fait)
      *
      * « parCategorie » regroupe le même décompte par catégorie, dans l'ordre des catégories de la carte.
@@ -176,7 +178,7 @@ class CommandeRepository extends ServiceEntityRepository
                 'produit_nom' => $l['produit_nom'], 'unite' => $l['unite'],
                 'categorie' => $l['categorie'], 'categorieOrdre' => $l['categorie'] !== null ? (int) $l['categorie_ordre'] : PHP_INT_MAX,
                 'quantite' => 0.0, 'quantiteFaite' => 0.0, 'nbLignes' => 0, 'nbFaites' => 0,
-                'parDate' => [], 'parQuantite' => [], 'commandes' => [],
+                'parDate' => [], 'parQuantite' => [], 'commandes' => [], 'parCommande' => [],
             ];
             $d = &$decompte[$cle];
             $d['quantite'] += $q;
@@ -186,6 +188,7 @@ class CommandeRepository extends ServiceEntityRepository
                 $d['quantiteFaite'] += $q;
                 $d['nbFaites']++;
             }
+            $d['parCommande'][$l['commande_id']] = ($d['parCommande'][$l['commande_id']] ?? true) && $fait;
             $d['parQuantite'][(string) $q] = ($d['parQuantite'][(string) $q] ?? 0) + 1;
             $d['commandes'][] = $l;
             unset($d);
@@ -199,6 +202,9 @@ class CommandeRepository extends ServiceEntityRepository
             krsort($d['parQuantite'], SORT_NUMERIC);
             $d['detail'] = array_map(fn ($q, $nb) => [$nb, (float) $q], array_keys($d['parQuantite']), $d['parQuantite']);
             unset($d['parQuantite']);
+            $d['nbCommandes'] = count($d['parCommande']);
+            $d['nbCommandesFaites'] = count(array_filter($d['parCommande']));
+            unset($d['parCommande']);
             // Commandes de la plus grosse quantité à la plus petite
             usort($d['commandes'], fn ($a, $b) => [(float) $b['quantite'], $a['numero']] <=> [(float) $a['quantite'], $b['numero']]);
         }

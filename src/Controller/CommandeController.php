@@ -3,13 +3,16 @@
 namespace App\Controller;
 
 use App\Entity\Carte;
+use App\Entity\Client;
 use App\Entity\Commande;
 use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
+use App\Repository\ClientRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LieuRetraitRepository;
 use App\Repository\ProduitRepository;
 use App\Service\CarteCourante;
+use App\Service\ClientService;
 use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
@@ -63,6 +66,8 @@ class CommandeController extends AbstractController
         CommandeRepository $cmdRepo,
         LieuRetraitRepository $lieuRepo,
         ProduitRepository $produitRepo,
+        ClientRepository $clientRepo,
+        ClientService $clientService,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -72,7 +77,7 @@ class CommandeController extends AbstractController
         }
 
         if ($request->isMethod('POST')) {
-            return $this->handleSave($carte, null, $request, $cmdRepo, $lieuRepo, $em);
+            return $this->handleSave($carte, null, $request, $cmdRepo, $lieuRepo, $clientService, $em);
         }
 
         return $this->render('commande/form.html.twig', [
@@ -83,6 +88,9 @@ class CommandeController extends AbstractController
             'lieuxRetrait' => $lieuRepo->findActifs(),
             'catalogue' => $produitRepo->catalogue($carte),
             'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
+            'clients' => $clientRepo->listeAvecCommandes(),
+            // « Nouvelle commande » depuis la fiche d'un client
+            'clientPrerempli' => (int) $request->query->get('client', '') ? $clientRepo->find((int) $request->query->get('client')) : null,
         ]);
     }
 
@@ -95,6 +103,8 @@ class CommandeController extends AbstractController
         CommandeRepository $cmdRepo,
         LieuRetraitRepository $lieuRepo,
         ProduitRepository $produitRepo,
+        ClientRepository $clientRepo,
+        ClientService $clientService,
         Request $request,
         EntityManagerInterface $em
     ): Response {
@@ -105,7 +115,7 @@ class CommandeController extends AbstractController
         }
 
         if ($request->isMethod('POST')) {
-            return $this->handleSave($carte, $commande, $request, $cmdRepo, $lieuRepo, $em);
+            return $this->handleSave($carte, $commande, $request, $cmdRepo, $lieuRepo, $clientService, $em);
         }
 
         return $this->render('commande/form.html.twig', [
@@ -116,6 +126,8 @@ class CommandeController extends AbstractController
             'lieuxRetrait' => $this->lieuxProposes($lieuRepo, $commande),
             'catalogue' => $produitRepo->catalogue($carte),
             'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
+            'clients' => $clientRepo->listeAvecCommandes(),
+            'clientPrerempli' => null,
         ]);
     }
 
@@ -142,6 +154,7 @@ class CommandeController extends AbstractController
         Request $request,
         CommandeRepository $cmdRepo,
         LieuRetraitRepository $lieuRepo,
+        ClientService $clientService,
         EntityManagerInterface $em
     ): Response {
         $isNew = $commande === null;
@@ -152,8 +165,19 @@ class CommandeController extends AbstractController
             $commande->setNumero($cmdRepo->getProchainNumero($carte));
         }
 
-        $commande->setNomClient($request->request->get('nom_client', ''));
-        $commande->setTelephone($request->request->get('telephone', ''));
+        $nomClient = trim((string) $request->request->get('nom_client', ''));
+        $telephone = trim((string) $request->request->get('telephone', ''));
+        $commande->setNomClient($nomClient);
+        $commande->setTelephone($telephone);
+
+        // Fiche client : celle choisie dans la liste, sinon retrouvée (même nom et téléphone) ou créée
+        $email = $request->request->has('email') ? trim((string) $request->request->get('email')) : null;
+        if ($email !== null && !Client::emailValide($email)) {
+            $this->addFlash('warning', sprintf('Adresse email « %s » invalide : elle n\'a pas été enregistrée.', $email));
+            $email = null;
+        }
+        // (int) plutôt que getInt() : getInt() rejette (400) le champ vide d'un nouveau client
+        $clientService->rattacher($commande, (int) $request->request->get('client_id', '') ?: null, $nomClient, $telephone, $email);
         $commande->setAcompte((float) $request->request->get('acompte', 0));
         $commande->setCommentaire($request->request->get('commentaire'));
         $commande->setCreneauRetrait($request->request->get('creneau_retrait'));

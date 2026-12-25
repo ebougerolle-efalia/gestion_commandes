@@ -93,14 +93,14 @@ class StatistiqueController extends AbstractController
         $lignes = [array_merge(
             ['Catégorie', 'Produit', 'Unité'],
             array_map($libelleDate, $stats['dates']),
-            ['Total', 'Déjà fait', 'Reste à faire', 'Commandes', 'Détail (nb commandes × quantité)']
+            ['Total', 'Déjà fait', 'Reste à faire', 'Commandes', 'Détail (nombre × quantité)']
         )];
         foreach ($stats['parCategorie'] as $cat) {
             foreach ($cat['produits'] as $p) {
                 $lignes[] = array_merge(
                     [$cat['nom'], $p['produit_nom'], $p['unite']],
                     array_map(fn ($d) => !isset($p['parDate'][$d]) ? '' : ($p['parDate'][$d] == 0 && $p['unite'] === 'kg' ? 'à peser' : $nombre($p['parDate'][$d])), $stats['dates']),
-                    [$nombre($p['quantite']), $nombre($p['quantiteFaite']), $nombre($p['reste']), $p['nbLignes'],
+                    [$nombre($p['quantite']), $nombre($p['quantiteFaite']), $nombre($p['reste']), $p['nbCommandes'],
                      implode(' · ', array_map(fn ($d) => $d[0] . '×' . $nombre($d[1]), $p['detail']))]
                 );
             }
