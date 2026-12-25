@@ -63,7 +63,8 @@
             html.sb-rail:not(.sb-open) .sidebar nav { padding-left:.75rem; padding-right:.75rem; }
         }
         .sidebar-link { color: #8a99af; transition: all .15s ease; }
-        .sidebar-link:hover { color: #dee4ee; background: rgba(255,255,255,.05); }
+        .sidebar-link:hover { color: #c3ccd8; background: rgba(255,255,255,.03); }
+        .sidebar-link.active:hover { color: #ffffff; background: rgba(59,130,246,.2); }
         .sidebar-link.active { color: #ffffff; background: rgba(59,130,246,.15); }
         .sidebar-link.active .sidebar-icon { color: #3b82f6; }
 
@@ -84,15 +85,18 @@
 {% set carteNav = (carte is defined and carte) ? carte : carte_courante.get() %}
 {% set libellesRoles = {admin: 'Administrateur', user: 'Utilisateur'} %}
 
+{% macro titreMenu(titre) %}
+    <p class="sb-section px-4 mb-2 text-[11px] font-semibold uppercase tracking-[.08em] text-gray-500">{{ titre }}</p>
+{% endmacro %}
 {% macro lienMenu(url, icone, libelle, actif) %}
-    <li><a href="{{ url }}" title="{{ libelle }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 rounded-lg text-[14px] {{ actif ? 'active' }}"><i class="sidebar-icon fas fa-{{ icone }} w-5 text-center text-[14px]"></i><span class="sb-label">{{ libelle }}</span></a></li>
+    <li><a href="{{ url }}" title="{{ libelle }}" class="sidebar-link flex items-center gap-3.5 px-4 py-2.5 xl:py-2 rounded-lg text-[14px] {{ actif ? 'active' }}"{{ actif ? ' aria-current="page"' }}><i class="sidebar-icon fas fa-{{ icone }} w-5 text-center text-[14px]"></i><span class="sb-label">{{ libelle }}</span></a></li>
 {% endmacro %}
 
 <div class="flex h-full overflow-hidden">
     {# ===== MENU LATÉRAL ===== #}
     <aside id="sidebar" class="sidebar fixed inset-y-0 left-0 z-50 flex flex-col overflow-y-auto overflow-x-hidden" aria-label="Menu principal">
         <div class="flex items-center border-b border-white/[.06]">
-            <a href="{{ path('app_home') }}" class="sb-logo flex-1 flex items-center gap-3 px-7 py-6" title="Accueil">
+            <a href="{{ path('app_home') }}" class="sb-logo flex-1 flex items-center gap-3 px-7 py-5" title="Accueil">
                 <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-store text-blue-400 text-sm"></i>
                 </div>
@@ -101,32 +105,47 @@
             <button type="button" onclick="toggleSidebar()" class="sb-label lg:hidden mr-4 w-10 h-10 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center" aria-label="Fermer le menu"><i class="fas fa-times"></i></button>
         </div>
 
-        <nav class="flex-1 py-5 px-4">
+        {# Menu, du plus courant au plus rare :
+           1. la carte en cours, dans l'ordre du travail (prendre la commande → produire → étiqueter → remettre) ;
+           2. son catalogue (admin) ; 3. ce qui est commun à toutes les cartes ; 4. l'administration (admin) #}
+        {% set admin = is_granted('ROLE_ADMIN') %}
+        <nav class="flex-1 py-4 px-4">
             {% if carteNav %}
-            <p class="sb-section px-4 mb-3 text-[11px] font-semibold uppercase tracking-[.08em] text-gray-500">Carte : {{ carteNav.nom }}</p>
-            <ul class="space-y-0.5 mb-6">
-                {{ _self.lienMenu(path('app_commande_index', {carteId: carteNav.id}), 'clipboard-list', 'Commandes', route == 'app_commande_index') }}
-                {{ _self.lienMenu(path('app_commande_new', {carteId: carteNav.id}), 'cart-plus', 'Saisie commande', routeSaisie) }}
+            {{ _self.titreMenu('Carte : ' ~ carteNav.nom) }}
+            <ul class="space-y-0.5 mb-5">
+                {{ _self.lienMenu(path('app_commande_index', {carteId: carteNav.id}), 'clipboard-list', 'Commandes', route in ['app_commande_index', 'app_commande_edit']) }}
+                {{ _self.lienMenu(path('app_commande_new', {carteId: carteNav.id}), 'cart-plus', 'Nouvelle commande', route == 'app_commande_new') }}
                 {{ _self.lienMenu(path('app_production_index', {carteId: carteNav.id}), 'utensils', 'Production', route == 'app_production_index') }}
+                {{ _self.lienMenu(path('app_commande_etiquettes', {carteId: carteNav.id}), 'print', 'Étiquettes', route starts with 'app_commande_etiquettes') }}
                 {{ _self.lienMenu(path('app_retrait_index', {carteId: carteNav.id}), 'bag-shopping', 'Retraits', route == 'app_retrait_index') }}
                 {{ _self.lienMenu(path('app_affluence_index', {carteId: carteNav.id}), 'clock', 'Affluence', route == 'app_affluence_index') }}
-                {{ _self.lienMenu(path('app_commande_etiquettes', {carteId: carteNav.id}), 'print', 'Étiquettes', route starts with 'app_commande_etiquettes') }}
-                {{ _self.lienMenu(path('app_client_index'), 'address-book', 'Clients', route starts with 'app_client') }}
-                {% if is_granted('ROLE_ADMIN') %}
-                {{ _self.lienMenu(path('app_produit_index', {carteId: carteNav.id}), 'box-open', 'Produits', route starts with 'app_produit') }}
-                {{ _self.lienMenu(path('app_categorie_index', {carteId: carteNav.id}), 'tags', 'Catégories', route starts with 'app_categorie') }}
+                {% if admin %}
                 {{ _self.lienMenu(path('app_statistique_index', {carteId: carteNav.id}), 'chart-pie', 'Statistiques', route starts with 'app_statistique') }}
                 {% endif %}
             </ul>
+            {% if admin %}
+            {{ _self.titreMenu('Catalogue de la carte') }}
+            <ul class="space-y-0.5 mb-5">
+                {{ _self.lienMenu(path('app_produit_index', {carteId: carteNav.id}), 'box-open', 'Produits', route starts with 'app_produit') }}
+                {{ _self.lienMenu(path('app_categorie_index', {carteId: carteNav.id}), 'tags', 'Catégories', route starts with 'app_categorie') }}
+            </ul>
+            {% endif %}
             {% endif %}
 
-            {% if is_granted('ROLE_ADMIN') %}
-            <p class="sb-section px-4 mb-3 text-[11px] font-semibold uppercase tracking-[.08em] text-gray-500">Administration</p>
-            <ul class="space-y-0.5">
-                {{ _self.lienMenu(path('app_carte_index'), 'layer-group', 'Gestion des cartes', route starts with 'app_carte') }}
+            {{ _self.titreMenu('Toutes les cartes') }}
+            <ul class="space-y-0.5 mb-5">
+                {{ _self.lienMenu(path('app_client_index'), 'address-book', 'Clients', route starts with 'app_client') }}
+                {% if admin %}
+                {{ _self.lienMenu(path('app_carte_index'), 'layer-group', 'Cartes', route starts with 'app_carte') }}
                 {{ _self.lienMenu(path('app_lieu_retrait_index'), 'map-marker-alt', 'Lieux de retrait', route starts with 'app_lieu_retrait') }}
-                {{ _self.lienMenu(path('app_backup_index'), 'database', 'Sauvegarde', route starts with 'app_backup') }}
+                {% endif %}
+            </ul>
+
+            {% if admin %}
+            {{ _self.titreMenu('Administration') }}
+            <ul class="space-y-0.5">
                 {{ _self.lienMenu(path('app_user_index'), 'users', 'Utilisateurs', route starts with 'app_user') }}
+                {{ _self.lienMenu(path('app_backup_index'), 'database', 'Sauvegarde', route starts with 'app_backup') }}
             </ul>
             {% endif %}
         </nav>
