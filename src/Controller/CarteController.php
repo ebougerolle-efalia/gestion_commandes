@@ -52,6 +52,36 @@ class CarteController extends AbstractController
         return $this->redirectToRoute('app_commande_index', ['carteId' => $carte->getId()]);
     }
 
+    #[Route('/importer', name: 'app_carte_importer', methods: ['POST'])]
+    public function importer(Request $request, CarteService $service): Response
+    {
+        $file = $request->files->get('fichier');
+        if (!$file || !$file->isValid()) {
+            $this->addFlash('danger', 'Fichier manquant ou invalide.');
+            return $this->redirectToRoute('app_carte_index');
+        }
+
+        $data = json_decode((string) file_get_contents($file->getPathname()), true);
+        if (!is_array($data)) {
+            $this->addFlash('danger', 'Le fichier n\'est pas un JSON valide.');
+            return $this->redirectToRoute('app_carte_index');
+        }
+
+        try {
+            $carte = $service->importer($data, trim($request->request->get('nom', '')) ?: null);
+        } catch (\Throwable $e) {
+            $this->addFlash('danger', 'Import impossible : ' . $e->getMessage());
+            return $this->redirectToRoute('app_carte_index');
+        }
+
+        $this->addFlash('success', sprintf(
+            'Carte "%s" importée (%d catégories, %d produits).',
+            $carte->getNom(), $carte->getCategories()->count(), $carte->getProduits()->count()
+        ));
+
+        return $this->redirectToRoute('app_produit_index', ['carteId' => $carte->getId()]);
+    }
+
     #[Route('/{id}/renommer', name: 'app_carte_renommer', methods: ['POST'])]
     public function renommer(Carte $carte, Request $request, EntityManagerInterface $em): Response
     {
