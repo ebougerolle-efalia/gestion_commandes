@@ -21,6 +21,7 @@ class CommandeRepository extends ServiceEntityRepository
     public function findByCarte(Carte $carte): array
     {
         return $this->createQueryBuilder('c')
+            ->leftJoin('c.client', 'cl')->addSelect('cl')   // fiche client affichée dans le détail : pas une requête par commande
             ->where('c.carte = :carte')
             ->setParameter('carte', $carte)
             ->orderBy('c.createdAt', 'DESC')

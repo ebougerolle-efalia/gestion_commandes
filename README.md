@@ -118,6 +118,12 @@ gestion_commandes/
 - **Suivi de production** : boutons cliquables AJAX, compteur dans la ligne principale
 - **Produits à peser** : saisie du poids en kg (formulaire ou détail commande), calcul = poids × prix/kg
 
+### Clients
+- Fichier clients commun à toutes les cartes : nom, téléphone, email, note (allergies, habitudes)
+- Saisie d'une commande : recherche d'un client existant par nom ou téléphone, ou nouveau client créé à l'enregistrement (même nom et même téléphone = même fiche)
+- Fiche client : coordonnées, historique des commandes, « Nouvelle commande » préremplie ; fusion des doublons et suppression (admin)
+- Les commandes gardent leur copie du nom et du téléphone ; `app:clients:rattacher` (lancé à chaque déploiement) crée les fiches des commandes qui n'en ont pas
+
 ### Impression
 - **Fiche client** A4 complète
 - **Étiquettes** 105×37mm, grille CSS 2×8 = 16/page, calibration imprimante (offset X/Y sauvegardé)

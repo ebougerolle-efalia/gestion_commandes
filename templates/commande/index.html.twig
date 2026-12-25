@@ -254,6 +254,7 @@
                                 </tbody>
                             </table>
                             <button type="button" class="retrait-btn btn {{ cmd.retiree ? 'btn-secondary' : 'btn-primary' }} w-full sm:w-auto mt-3" data-commande-id="{{ cmd.id }}" aria-pressed="{{ cmd.retiree ? 'true' : 'false' }}"><i class="fas fa-circle-check text-xs"></i> <span class="retrait-libelle">{{ cmd.retiree ? 'Annuler le retrait' : 'Valider le retrait' }}</span></button>
+                            {% if cmd.client %}<a href="{{ path('app_client_show', {id: cmd.client.id}) }}" class="inline-flex items-center gap-1.5 mt-3 sm:ml-4 text-sm text-blue-600 hover:underline"><i class="fas fa-address-card text-xs"></i> Fiche client{{ cmd.client.email ? ' · ' ~ cmd.client.email }}</a>{% endif %}
                         </div>
                     </td>
                 </tr>

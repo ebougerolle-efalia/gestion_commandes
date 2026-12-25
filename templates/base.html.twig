@@ -111,6 +111,7 @@
                 {{ _self.lienMenu(path('app_retrait_index', {carteId: carteNav.id}), 'bag-shopping', 'Retraits', route == 'app_retrait_index') }}
                 {{ _self.lienMenu(path('app_affluence_index', {carteId: carteNav.id}), 'clock', 'Affluence', route == 'app_affluence_index') }}
                 {{ _self.lienMenu(path('app_commande_etiquettes', {carteId: carteNav.id}), 'print', 'Étiquettes', route starts with 'app_commande_etiquettes') }}
+                {{ _self.lienMenu(path('app_client_index'), 'address-book', 'Clients', route starts with 'app_client') }}
                 {% if is_granted('ROLE_ADMIN') %}
                 {{ _self.lienMenu(path('app_produit_index', {carteId: carteNav.id}), 'box-open', 'Produits', route starts with 'app_produit') }}
                 {{ _self.lienMenu(path('app_categorie_index', {carteId: carteNav.id}), 'tags', 'Catégories', route starts with 'app_categorie') }}

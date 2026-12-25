@@ -1,0 +1,70 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ client.nom }}{% endblock %}
+{% block page_title %}<a href="{{ path('app_client_index') }}" class="text-gray-400 hover:text-gray-600 font-normal">Clients</a> <span class="text-gray-300 mx-1">/</span> {{ client.nom }}{% endblock %}
+{% block page_actions %}{% if carteSaisie %}<a href="{{ path('app_commande_new', {carteId: carteSaisie.id, client: client.id}) }}" class="btn btn-primary" title="Nouvelle commande sur {{ carteSaisie.nom }}"><i class="fas fa-cart-plus text-[11px]"></i> Nouvelle commande</a>{% endif %}{% endblock %}
+
+{% block body %}
+<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] gap-6 items-start">
+    <div class="space-y-6">
+        <form method="post" action="{{ path('app_client_edit', {id: client.id}) }}" class="rounded-2xl border border-gray-200 bg-white" id="ficheClient">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-address-card text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Coordonnées</h3></div>
+            <div class="p-6 space-y-4">
+                {{ include('client/_champs.html.twig') }}
+                <p class="text-xs text-gray-500">Client depuis le {{ client.createdAt|date('d/m/Y') }}. Les commandes déjà saisies gardent le nom et le téléphone de l'époque (étiquettes, bons).</p>
+            </div>
+            <div class="px-6 py-4 border-t border-gray-100 flex justify-end"><button type="submit" class="btn btn-primary"><i class="fas fa-check text-[11px]"></i> Enregistrer</button></div>
+        </form>
+
+        {% if is_granted('ROLE_ADMIN') %}
+        <div class="rounded-2xl border border-gray-200 bg-white">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-code-merge text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Doublon</h3></div>
+            <form method="post" action="{{ path('app_client_merge', {id: client.id}) }}" class="p-6 space-y-3" onsubmit="const s = this.doublon_id; return s.value && confirm(`Fusionner « ${s.options[s.selectedIndex].dataset.nom} » dans « {{ client.nom|e('js') }} » ?\n\nSes commandes passeront sur cette fiche, puis l'autre fiche sera supprimée.`)">
+                <label for="doublon" class="block text-sm text-gray-600">Si ce client a une deuxième fiche (nom écrit autrement, autre téléphone), choisissez-la : ses commandes passeront sur cette fiche.</label>
+                <div class="flex gap-2">
+                    <select name="doublon_id" id="doublon" class="flex-1 min-w-0 rounded-lg border border-gray-200 px-3 h-10 text-sm bg-white outline-none focus:border-blue-400">
+                        <option value="">Choisir la fiche en double…</option>
+                        {% for a in autresClients %}<option value="{{ a.id }}" data-nom="{{ a.nom }}">{{ a.nom }}{{ a.telephone ? ' · ' ~ a.telephone }} ({{ a.nbCommandes }} cmd)</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-secondary">Fusionner</button>
+                </div>
+            </form>
+            <form method="post" action="{{ path('app_client_delete', {id: client.id}) }}" class="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3" onsubmit="return confirm('Supprimer la fiche de {{ client.nom|e('js') }} ?{{ commandes|length ? '\\n\\nSes ' ~ commandes|length ~ ' commande(s) sont conservées.' }}')">
+                <span class="text-xs text-gray-500">Les commandes de ce client sont conservées.</span>
+                <button type="submit" class="btn text-red-600 border border-red-200 hover:bg-red-50"><i class="fas fa-trash text-[11px]"></i> Supprimer la fiche</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rounded-2xl border border-gray-200 bg-white">
+        <div class="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <h3 class="font-semibold text-[15px] text-[#1c2434] flex items-center gap-2"><i class="fas fa-clipboard-list text-gray-400 text-sm w-4 text-center"></i>Commandes <span class="font-normal text-gray-400">({{ commandes|length }})</span></h3>
+            {% if commandes|length %}<span class="ml-auto text-sm text-gray-500">Total : <strong class="text-[#1c2434]">{{ totalCommandes|number_format(2, ',', ' ') }} €</strong></span>{% endif %}
+        </div>
+        {% if commandes|length %}
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-gray-100">
+                <th class="py-3 px-6 font-medium">N°</th>
+                <th class="py-3 px-3 font-medium">Retrait</th>
+                <th class="py-3 px-3 font-medium hidden md:table-cell">Produits</th>
+                <th class="py-3 px-6 font-medium text-right">Total</th>
+            </tr></thead>
+            <tbody class="divide-y divide-gray-50">
+            {% for c in commandes %}
+                <tr class="hover:bg-gray-50/80 align-top">
+                    <td class="py-3 px-6 whitespace-nowrap"><a href="{{ path('app_commande_edit', {carteId: c.carte.id, id: c.id}) }}" class="font-medium text-blue-600 hover:underline">{{ c.numero }}</a>{% if c.nomClient != client.nom %}<span class="block text-xs text-gray-400">au nom de {{ c.nomClient }}</span>{% endif %}</td>
+                    <td class="py-3 px-3 whitespace-nowrap text-gray-700">{{ c.dateRetrait ? c.dateRetrait|date('d/m/Y') : '—' }}{% if c.lieuRetrait %}<span class="block text-xs text-gray-500">{{ c.lieuRetrait.nom }}</span>{% endif %}{% if c.retiree %}<span class="block text-xs text-green-600"><i class="fas fa-check text-[10px]"></i> retirée</span>{% endif %}</td>
+                    <td class="py-3 px-3 hidden md:table-cell text-gray-600">{% for l in c.lignes|slice(0, 4) %}{{ l.aPeser ? (l.nombreParts > 0 ? l.nombreParts ~ ' p.' : 'au poids') : l.quantite }} {{ l.produitNom }}{{ not loop.last ? ' · ' }}{% endfor %}{% if c.lignes|length > 4 %} <span class="text-gray-400">+ {{ c.lignes|length - 4 }}</span>{% endif %}</td>
+                    <td class="py-3 px-6 text-right whitespace-nowrap tabular-nums font-medium text-gray-800">{{ c.total|number_format(2, ',', ' ') }} €{% if c.nbAPeser > 0 %}<span class="block text-xs font-normal text-amber-600">+ à peser</span>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="py-12 text-center text-sm text-gray-500">Aucune commande pour ce client.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
