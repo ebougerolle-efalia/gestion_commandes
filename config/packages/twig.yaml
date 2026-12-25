@@ -4,3 +4,5 @@ twig:
     globals:
         app_name: 'Bougerolle - Commandes'
         carte_courante: '@App\Service\CarteCourante'
+        boutique_courante: '@App\Service\BoutiqueCourante'
+        etablissement: '@App\Service\Etablissement'

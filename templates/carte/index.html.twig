@@ -19,9 +19,13 @@
                 <span><span class="font-semibold text-[#1c2434]">{{ c.produits|length }}</span> produits</span>
                 <span><span class="font-semibold text-[#1c2434]">{{ c.commandes|length }}</span> commandes</span>
             </div>
+            {% if boutiques|length > 1 %}
+            <p class="text-xs text-gray-500 -mt-3 mb-4"><i class="fas fa-store mr-1 text-gray-400"></i>{{ c.boutiques is empty ? 'Toutes les boutiques' : c.boutiques|map(b => b.nom)|join(', ') }}</p>
+            {% endif %}
             <div class="flex items-center gap-2 flex-wrap">
                 <a href="{{ path('app_commande_index', {carteId: c.id}) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-blue-500 hover:bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors"><i class="fas fa-clipboard-list text-[10px]"></i> Commandes</a>
                 <button onclick="renommerCarte({{ c.id }}, {{ c.nom|json_encode }})" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-400 hover:text-blue-500 hover:border-blue-200 transition-colors" title="Renommer"><i class="fas fa-pencil-alt text-xs"></i></button>
+                {% if boutiques|length > 1 %}<button onclick="boutiquesCarte({{ c.id }}, {{ c.nom|json_encode }}, {{ c.boutiques|map(b => b.id)|json_encode }})" class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-400 hover:text-blue-500 hover:border-blue-200 transition-colors" title="Boutiques où la carte est proposée"><i class="fas fa-store text-xs"></i></button>{% endif %}
                 <button onclick="dupliquerCarte({{ c.id }}, {{ c.nom|json_encode }})" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-500 hover:text-blue-500 hover:border-blue-200 transition-colors"><i class="fas fa-copy text-[10px]"></i> Dupliquer</button>
                 {% if cartes|length > 1 %}<form method="post" action="{{ path('app_carte_supprimer', {id: c.id}) }}" class="inline" onsubmit="return confirm('Supprimer « {{ c.nom|e('js') }} » et TOUTES ses données ?')"><button class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-200 transition-colors"><i class="fas fa-trash text-xs"></i></button></form>{% endif %}
             </div>
@@ -56,6 +60,17 @@
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('importModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Importer</button></div>
 </form></div>
 
+{# Boutiques Modal #}
+<div id="boutiquesModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this)hideModal('boutiquesModal')">
+<form id="boutiquesForm" method="post" class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4">
+    <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]">Boutiques de <span id="boutiquesCarteNom" class="text-blue-600"></span></h3></div>
+    <div class="p-6 space-y-2">
+        <p class="text-xs text-gray-400 mb-2">Boutiques où la carte est proposée à la saisie. Aucune cochée : toutes les boutiques.</p>
+        {% for b in boutiques %}<label class="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" name="boutiques[]" value="{{ b.id }}" class="rounded border-gray-300 text-blue-500">{{ b.nom }}{{ not b.actif ? ' (inactive)' }}</label>{% endfor %}
+    </div>
+    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('boutiquesModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+</form></div>
+
 {# Rename Modal #}
 <div id="renameModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this)hideModal('renameModal')">
 <form id="renameForm" method="post" class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4">
@@ -78,6 +93,7 @@
 function showModal(id){const m=document.getElementById(id);m.classList.remove('hidden');m.classList.add('flex');}
 function hideModal(id){const m=document.getElementById(id);m.classList.add('hidden');m.classList.remove('flex');}
 function renommerCarte(id,nom){document.getElementById('renameForm').action=`/carte/${id}/renommer`;document.getElementById('renameNom').value=nom;showModal('renameModal');}
+function boutiquesCarte(id,nom,ids){document.getElementById('boutiquesForm').action=`/carte/${id}/boutiques`;document.getElementById('boutiquesCarteNom').textContent=nom;document.querySelectorAll('#boutiquesForm input[name="boutiques[]"]').forEach(c=>{c.checked=ids.includes(+c.value);});showModal('boutiquesModal');}
 function dupliquerCarte(id,nom){document.getElementById('dupeForm').action=`/carte/${id}/dupliquer`;document.getElementById('dupeNom').value=nom+'-COPIE';showModal('dupeModal');}
 </script>
 {% endblock %}

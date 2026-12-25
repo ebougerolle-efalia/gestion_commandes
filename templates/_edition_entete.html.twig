@@ -1,0 +1,17 @@
+{# En-tête des éditions PDF : logo, nom et coordonnées de l'entreprise (ou de la boutique si elle a les siennes).
+   Paramètre : boutique (facultatif). Logo en data URI : Gotenberg n'appelle pas l'application. #}
+{% set co = etablissement.coordonnees(boutique ?? null) %}
+{% set logo = etablissement.logoDataUri() %}
+<table style="border-collapse:collapse;"><tr>
+    {% if logo %}<td style="padding:0 12px 0 0; vertical-align:top;"><img src="{{ logo }}" alt="" style="max-height:60px; max-width:140px;"></td>{% endif %}
+    <td style="padding:0; vertical-align:top;">
+        <div class="company-name">{{ co.nom }}</div>
+        {% if co.activite %}<div class="company-sub">{{ co.activite }}</div>{% endif %}
+        <div class="company-sub" style="margin-top:3px;">
+            {% if co.boutique and boutique_courante.multi() %}<strong>{{ co.boutique }}</strong><br>{% endif %}
+            {% if co.adresse %}{{ co.adresse }}<br>{% endif %}
+            {% if co.ville %}{{ co.ville }}<br>{% endif %}
+            {{ [co.telephone ? 'Tél. ' ~ co.telephone : null, co.email, co.siteWeb]|filter(v => v)|join(' · ') }}
+        </div>
+    </td>
+</tr></table>

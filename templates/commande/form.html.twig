@@ -70,11 +70,26 @@
                         {% endfor %}
                     </div>
                 </fieldset>
+                {% if boutique_courante.multi() %}
+                <fieldset>
+                    <legend class="block text-sm font-medium text-gray-600 mb-2">Boutique *</legend>
+                    {% if boutiquesSaisie|length == 1 %}
+                    <input type="hidden" name="boutique_id" value="{{ boutiquesSaisie[0].id }}">
+                    <span class="choix" aria-disabled="true"><i class="fas fa-store text-xs opacity-60"></i>{{ boutiquesSaisie[0].nom }}</span>
+                    {% else %}
+                    <div class="flex flex-wrap gap-2" id="choixBoutique">
+                        {% for b in boutiquesSaisie %}
+                        <label class="choix"><input type="radio" name="boutique_id" value="{{ b.id }}" required {{ boutiqueParDefaut and boutiqueParDefaut.id == b.id ? 'checked' }}><i class="fas fa-store text-xs opacity-60"></i>{{ b.nom }}</label>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </fieldset>
+                {% endif %}
                 <fieldset>
                     <legend class="block text-sm font-medium text-gray-600 mb-2">Lieu</legend>
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap gap-2" id="choixLieu">
                         {% for lieu in lieuxRetrait %}
-                        <label class="choix choix-decochable"><input type="radio" name="lieu_retrait_id" value="{{ lieu.id }}" {{ (commande ? (commande.lieuRetrait and commande.lieuRetrait.id == lieu.id) : lieu.parDefaut) ? 'checked' }}><i class="fas fa-map-marker-alt text-xs opacity-60"></i>{{ lieu.nom }}{{ not lieu.actif ? ' (inactif)' }}</label>
+                        <label class="choix choix-decochable" data-boutique="{{ lieu.boutique ? lieu.boutique.id }}"><input type="radio" name="lieu_retrait_id" value="{{ lieu.id }}" {{ (commande ? (commande.lieuRetrait and commande.lieuRetrait.id == lieu.id) : lieu.parDefaut) ? 'checked' }}><i class="fas fa-map-marker-alt text-xs opacity-60"></i>{{ lieu.nom }}{{ not lieu.actif ? ' (inactif)' }}</label>
                         {% endfor %}
                     </div>
                 </fieldset>
@@ -754,5 +769,21 @@ document.getElementById('commandeForm').addEventListener('submit', function(e) {
     if (!lignes.length) { e.preventDefault(); alert('Ajoutez au moins un produit.'); return; }
     enregistrement = true;
 });
+
+// Multi-boutique : ne proposer que les lieux de la boutique choisie (et les lieux communes à toutes)
+(function () {
+    const choix = document.getElementById('choixBoutique');
+    if (!choix) return;
+    const filtrer = () => {
+        const b = choix.querySelector('input:checked')?.value ?? '';
+        document.querySelectorAll('#choixLieu [data-boutique]').forEach(l => {
+            const visible = l.dataset.boutique === '' || b === '' || l.dataset.boutique === b;
+            l.style.display = visible ? '' : 'none';
+            if (!visible) l.querySelector('input').checked = false;
+        });
+    };
+    choix.addEventListener('change', filtrer);
+    filtrer();
+})();
 </script>
 {% endblock %}

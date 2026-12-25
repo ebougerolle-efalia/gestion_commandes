@@ -75,8 +75,7 @@
     <table class="header-table">
         <tr>
             <td>
-                <div class="company-name">Pierrick Bougerolle</div>
-                <div class="company-sub">Charcutier - Traiteur</div>
+                {% include '_edition_entete.html.twig' with {boutique: boutique_courante.get()} %}
             </td>
             <td>
                 <div class="carte-label">Carte</div>
@@ -131,6 +130,13 @@
     <div class="bloc">
         <table class="deux-colonnes"><tr>
             <td>
+                {% if (caParBoutique ?? [])|length > 1 %}
+                <h2>Par boutique</h2>
+                <table class="data-table">
+                    <thead><tr><th>Boutique</th><th class="c">Cmd.</th><th class="r">Total</th></tr></thead>
+                    <tbody>{% for row in caParBoutique %}<tr><td>{{ row.boutique ?? 'Sans boutique' }}</td><td class="c">{{ row.nb_commandes }}</td><td class="r">{{ row.total|number_format(2, ',', ' ') }} €</td></tr>{% endfor %}</tbody>
+                </table>
+                {% endif %}
                 <h2>Par lieu de retrait</h2>
                 <table class="data-table">
                     <thead><tr><th>Lieu</th><th class="c">Cmd.</th><th class="r">Total</th></tr></thead>
@@ -209,7 +215,7 @@
     {% endif %}
 
     <div class="footer">
-        Généré le {{ 'now'|date('d/m/Y à H:i') }} — Pierrick Bougerolle, Charcutier-Traiteur
+        {% include '_edition_pied.html.twig' %}
     </div>
 
 </body>

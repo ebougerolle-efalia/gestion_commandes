@@ -44,6 +44,7 @@ class StatistiqueController extends AbstractController
             'stats' => $stats,
             'statsParDate' => $cmdRepo->getStatsParDate($carte, $filtres),
             'caParLieu' => $cmdRepo->getCaParLieu($carte, $filtres),
+            'caParBoutique' => $cmdRepo->getCaParBoutique($carte, $filtres),
             'caParCategorie' => $cmdRepo->getCaParCategorie($carte, $filtres),
             'comparaison' => $comparaison,
         ]);
@@ -69,6 +70,7 @@ class StatistiqueController extends AbstractController
                 'stats' => $cmdRepo->getStats($carte, $filtres),
                 'statsParDate' => $cmdRepo->getStatsParDate($carte, $filtres),
                 'caParLieu' => $cmdRepo->getCaParLieu($carte, $filtres),
+                'caParBoutique' => $cmdRepo->getCaParBoutique($carte, $filtres),
                 'caParCategorie' => $cmdRepo->getCaParCategorie($carte, $filtres),
                 'labo' => false,
             ])

@@ -26,7 +26,7 @@ $logFile = $appDir . '/var/log/webhook.log';
 $deployScript = $appDir . '/deploy.sh';
 $branch = 'master';
 
-// Charger le secret depuis .env.local
+// Charger le secret (et la branche suivie, DEPLOY_BRANCH, ex. pour une instance de démo) depuis .env.local
 $secret = null;
 $envFile = $appDir . '/.env.local';
 if (file_exists($envFile)) {
@@ -34,6 +34,9 @@ if (file_exists($envFile)) {
         $line = trim($line);
         if (str_starts_with($line, 'WEBHOOK_SECRET=')) {
             $secret = trim(substr($line, strlen('WEBHOOK_SECRET=')), '"\'');
+        }
+        if (str_starts_with($line, 'DEPLOY_BRANCH=')) {
+            $branch = trim(substr($line, strlen('DEPLOY_BRANCH=')), '"\'') ?: $branch;
         }
     }
 }

@@ -22,16 +22,21 @@ class LigneCommandeRepository extends ServiceEntityRepository
      * Marque des lignes « Fait » ou « À faire ».
      *
      * @param int[] $ids
+     * @param int[]|null $boutiques limiter aux commandes de ces boutiques (null = toutes)
      * @return int[] Lignes réellement modifiées (celles déjà dans l'état demandé n'y sont pas)
      */
-    public function marquerProduction(array $ids, bool $fait): array
+    public function marquerProduction(array $ids, bool $fait, ?array $boutiques = null): array
     {
-        return $this->getEntityManager()->getConnection()->transactional(function ($conn) use ($ids, $fait) {
-            $modifiees = array_map('intval', $conn->executeQuery(
-                'SELECT id FROM lignes_commande WHERE id IN (?) AND produit_fait <> ?',
-                [$ids, (int) $fait],
-                [ArrayParameterType::INTEGER, ParameterType::INTEGER]
-            )->fetchFirstColumn());
+        return $this->getEntityManager()->getConnection()->transactional(function ($conn) use ($ids, $fait, $boutiques) {
+            $sql = 'SELECT lc.id FROM lignes_commande lc JOIN commandes c ON c.id = lc.commande_id WHERE lc.id IN (?) AND lc.produit_fait <> ?';
+            $params = [$ids, (int) $fait];
+            $types = [ArrayParameterType::INTEGER, ParameterType::INTEGER];
+            if ($boutiques !== null) {
+                $sql .= ' AND c.boutique_id IN (?)';
+                $params[] = $boutiques;
+                $types[] = ArrayParameterType::INTEGER;
+            }
+            $modifiees = array_map('intval', $conn->executeQuery($sql, $params, $types)->fetchFirstColumn());
             $conn->executeStatement(
                 'UPDATE lignes_commande SET produit_fait = ? WHERE id IN (?)',
                 [(int) $fait, $modifiees],

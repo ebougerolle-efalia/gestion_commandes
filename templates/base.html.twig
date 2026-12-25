@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Bougerolle — Commandes{% endblock %}</title>
+    <title>{% block title %}{{ etablissement.nom() }} — Commandes{% endblock %}</title>
     <script>
         // État du menu avant affichage (évite un saut) : barre d'icônes entre 1024 et 1279 px,
         // ou au choix de l'utilisateur à partir de 1280 px.
@@ -97,10 +97,14 @@
     <aside id="sidebar" class="sidebar fixed inset-y-0 left-0 z-50 flex flex-col overflow-y-auto overflow-x-hidden" aria-label="Menu principal">
         <div class="flex items-center border-b border-white/[.06]">
             <a href="{{ path('app_home') }}" class="sb-logo flex-1 flex items-center gap-3 px-7 py-5" title="Accueil">
+                {% if etablissement.hasLogo() %}
+                <img src="{{ path('app_logo') }}" alt="" class="w-8 h-8 rounded-lg object-contain bg-white p-0.5 flex-shrink-0">
+                {% else %}
                 <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-store text-blue-400 text-sm"></i>
                 </div>
-                <span class="sb-label text-xl text-white font-semibold tracking-tight">Bougerolle</span>
+                {% endif %}
+                <span class="sb-label text-xl text-white font-semibold tracking-tight truncate">{{ etablissement.nom() }}</span>
             </a>
             <button type="button" onclick="toggleSidebar()" class="sb-label lg:hidden mr-4 w-10 h-10 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center" aria-label="Fermer le menu"><i class="fas fa-times"></i></button>
         </div>
@@ -140,10 +144,12 @@
                 {% endif %}
                 {{ _self.lienMenu(path('app_carte_index'), 'layer-group', 'Cartes', route starts with 'app_carte') }}
                 {{ _self.lienMenu(path('app_lieu_retrait_index'), 'map-marker-alt', 'Lieux de retrait', route starts with 'app_lieu_retrait') }}
+                {{ _self.lienMenu(path('app_boutique_index'), 'store', 'Boutiques', route starts with 'app_boutique') }}
             </ul>
 
             {{ _self.titreMenu('Administration') }}
             <ul class="space-y-0.5">
+                {{ _self.lienMenu(path('app_parametres'), 'sliders', 'Paramètres', route == 'app_parametres') }}
                 {{ _self.lienMenu(path('app_user_index'), 'users', 'Utilisateurs', route starts with 'app_user') }}
                 {{ _self.lienMenu(path('app_backup_index'), 'database', 'Sauvegarde', route starts with 'app_backup') }}
             </ul>
@@ -154,7 +160,7 @@
             <button type="button" onclick="reduireMenu()" class="hidden lg:flex sidebar-link w-full items-center gap-3.5 px-4 py-2.5 rounded-lg text-[13px]" title="Réduire / agrandir le menu">
                 <i class="sidebar-icon fas fa-angles-left w-5 text-center" id="iconeReduire"></i><span class="sb-label">Réduire le menu</span>
             </button>
-            <p class="sb-label px-4 pt-2 text-[12px] text-gray-500 lg:hidden">Pierrick Bougerolle · Charcutier-Traiteur</p>
+            <p class="sb-label px-4 pt-2 text-[12px] text-gray-500 lg:hidden">{{ etablissement.nom() }}{{ etablissement.activite() ? ' · ' ~ etablissement.activite() }}</p>
         </div>
     </aside>
 
@@ -168,7 +174,7 @@
                 <h1 class="text-base sm:text-lg font-semibold text-[#1c2434] leading-tight truncate">{% block page_title %}{% endblock %}</h1>
                 {% block page_subtitle %}
                 {% if carte is defined and carte %}
-                    {% set autresCartes = (cartes is defined and not routeSaisie) ? cartes|filter(c => c.id != carte.id) : [] %}
+                    {% set autresCartes = (cartes is defined and not routeSaisie) ? cartes|filter(c => c.id != carte.id and boutique_courante.proposeCarte(c)) : [] %}
                     {% if autresCartes|length > 0 %}
                     {# Pastille de la carte en cours, qui sert aussi à changer de carte #}
                     <div class="relative flex-shrink-0" data-menu>
@@ -188,6 +194,35 @@
                 {% endif %}
                 {% endblock %}
             </div>
+            {# Boutique en cours (instances à plusieurs boutiques) : elle filtre commandes, retraits, production, statistiques #}
+            {% if app.user and boutique_courante.multi() %}
+            {% set bc = boutique_courante.get() %}
+            {% if boutique_courante.accessibles()|length > 1 %}
+            <div class="relative order-2 flex-shrink-0" data-menu>
+                <button type="button" data-menu-bouton aria-haspopup="true" aria-expanded="false" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 hover:border-blue-300 bg-white px-3 py-2 text-sm font-medium text-gray-700" title="Boutique en cours — cliquer pour changer">
+                    <i class="fas fa-store text-blue-500 text-xs"></i><span class="max-w-[160px] truncate">{{ bc ? bc.nom : 'Toutes les boutiques' }}</span><i class="fas fa-chevron-down text-[9px] text-gray-400"></i>
+                </button>
+                <div data-menu-liste class="hidden absolute right-0 top-full mt-2 z-50 min-w-[220px] rounded-xl border border-gray-200 bg-white shadow-lg py-1.5">
+                    <p class="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Boutique</p>
+                    {% set choix = boutique_courante.peutChoisirToutes() ? [{id: 'toutes', nom: 'Toutes les boutiques'}] : [] %}
+                    {% for b in boutique_courante.accessibles() %}{% set choix = choix|merge([{id: b.id, nom: b.nom}]) %}{% endfor %}
+                    {% for c in choix %}
+                    <form method="post" action="{{ path('app_boutique_choisir', {id: c.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('choisir_boutique') }}">
+                        <input type="hidden" name="retour" value="{{ app.request.requestUri }}">
+                        {% set actif = (bc and bc.id == c.id) or (not bc and c.id == 'toutes') %}
+                        <button class="w-full text-left flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50 {{ actif ? 'font-semibold text-blue-600' : 'text-gray-700' }}">
+                            <i class="fas fa-check w-3 text-[11px] {{ actif ? '' : 'invisible' }}"></i>{{ c.nom }}
+                        </button>
+                    </form>
+                    {% endfor %}
+                </div>
+            </div>
+            {% elseif bc %}
+            <span class="order-2 flex-shrink-0 inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700" title="Votre boutique"><i class="fas fa-store text-blue-500 text-xs"></i>{{ bc.nom }}</span>
+            {% endif %}
+            {% endif %}
+
             {# Actions de la page : à côté du menu utilisateur, ou sur une 2e ligne sur téléphone #}
             {% if block('page_actions')|trim is not empty %}
             <div class="order-3 sm:order-2 basis-full sm:basis-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">

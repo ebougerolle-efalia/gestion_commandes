@@ -2,6 +2,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Repository\BoutiqueRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -15,15 +16,16 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class UserController extends AbstractController
 {
     #[Route('/utilisateurs', name: 'app_user_index')]
-    public function index(UserRepository $repo): Response
+    public function index(UserRepository $repo, BoutiqueRepository $boutiqueRepo): Response
     {
         return $this->render('user/index.html.twig', [
             'users' => $repo->findBy([], ['username' => 'ASC']),
+            'boutiques' => $boutiqueRepo->findAllOrdered(),
         ]);
     }
 
     #[Route('/utilisateurs/creer', name: 'app_user_create', methods: ['POST'])]
-    public function create(Request $request, EntityManagerInterface $em, UserPasswordHasherInterface $hasher): Response
+    public function create(Request $request, EntityManagerInterface $em, UserPasswordHasherInterface $hasher, BoutiqueRepository $boutiqueRepo): Response
     {
         $username = trim($request->request->get('username', ''));
         $password = $request->request->get('password', '');
@@ -41,6 +43,7 @@ class UserController extends AbstractController
         $user = new User();
         $user->setUsername($username);
         $user->setRole($role);
+        $user->setBoutiques($this->boutiquesChoisies($request, $boutiqueRepo));
         $user->setPassword($hasher->hashPassword($user, $password));
         $em->persist($user);
         $em->flush();
@@ -50,13 +53,14 @@ class UserController extends AbstractController
     }
 
     #[Route('/utilisateurs/{id}/modifier', name: 'app_user_update', methods: ['POST'])]
-    public function update(int $id, Request $request, UserRepository $repo, EntityManagerInterface $em, UserPasswordHasherInterface $hasher): Response
+    public function update(int $id, Request $request, UserRepository $repo, EntityManagerInterface $em, UserPasswordHasherInterface $hasher, BoutiqueRepository $boutiqueRepo): Response
     {
         $user = $repo->find($id);
         if (!$user) throw $this->createNotFoundException();
 
         $user->setRole($request->request->get('role', $user->getRole()));
         $user->setIsActive($request->request->has('is_active'));
+        $user->setBoutiques($this->boutiquesChoisies($request, $boutiqueRepo));
 
         $newPass = $request->request->get('new_password', '');
         if ($newPass !== '') {
@@ -86,5 +90,12 @@ class UserController extends AbstractController
             $this->addFlash('success', 'Utilisateur supprimé.');
         }
         return $this->redirectToRoute('app_user_index');
+    }
+
+    /** Boutiques cochées dans le formulaire (aucune = accès à toutes) */
+    private function boutiquesChoisies(Request $request, BoutiqueRepository $boutiqueRepo): array
+    {
+        $ids = array_map('intval', $request->request->all('boutiques'));
+        return $ids ? $boutiqueRepo->findBy(['id' => $ids]) : [];
     }
 }
