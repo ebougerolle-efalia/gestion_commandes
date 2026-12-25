@@ -32,7 +32,7 @@ L'application est accessible sur `http://localhost:8080`.
 
 ## Première utilisation
 
-1. Aller sur **Gestion des cartes** → Créer une carte (ex: "NOEL-2026")
+1. Aller sur **Cartes** → Créer une carte (ex: "NOEL-2026")
 2. Ou importer un backup JSON existant via **Sauvegarde** → Restaurer
 
 Les backups JSON sont **compatibles** avec l'ancienne version Node.js (format v2.0).
