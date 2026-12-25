@@ -1,0 +1,82 @@
+{% extends 'base.html.twig' %}
+{% block title %}Clients{% endblock %}
+{% block page_title %}Clients <span class="ml-2 text-sm font-normal text-gray-400">({{ clients|length }})</span>{% endblock %}
+{% block page_actions %}<button type="button" onclick="ouvrirAjout()" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Nouveau client</button>{% endblock %}
+
+{% block body %}
+<div class="rounded-2xl border border-gray-200 bg-white">
+    <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center gap-3">
+        <div class="relative flex-1 min-w-56 max-w-md">
+            <i class="fas fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+            <input type="search" id="rechercheClients" placeholder="Nom, téléphone ou email…" autocomplete="off" aria-label="Rechercher un client" class="w-full rounded-lg border border-gray-200 bg-gray-50 pl-9 pr-3 h-10 text-sm outline-none focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-500/20">
+        </div>
+        <p id="compteClients" class="text-sm text-gray-500" aria-live="polite"></p>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-gray-100">
+                    <th class="py-3 px-5 font-medium">Nom</th>
+                    <th class="py-3 px-3 font-medium">Téléphone</th>
+                    <th class="py-3 px-3 font-medium hidden md:table-cell">Email</th>
+                    <th class="py-3 px-3 font-medium text-right">Commandes</th>
+                    <th class="py-3 px-5 font-medium hidden sm:table-cell">Dernière commande</th>
+                </tr>
+            </thead>
+            <tbody id="listeClients" class="divide-y divide-gray-50">
+                {% for c in clients %}
+                <tr class="ligne-client hover:bg-gray-50/80 cursor-pointer" data-url="{{ path('app_client_show', {id: c.id}) }}" data-recherche="{{ c.nom|lower }} {{ c.telephone }} {{ c.email }}">
+                    <td class="py-3 px-5"><a href="{{ path('app_client_show', {id: c.id}) }}" class="font-medium text-gray-800 hover:text-blue-600">{{ c.nom }}</a>{% if c.commentaire %} <i class="fas fa-comment-dots text-amber-500 text-xs ml-1" title="{{ c.commentaire }}"></i>{% endif %}</td>
+                    <td class="py-3 px-3 whitespace-nowrap">{% if c.telephone %}<a href="tel:{{ c.telephone }}" class="text-blue-600" onclick="event.stopPropagation()">{{ c.telephone|length == 10 ? c.telephone|split('', 2)|join(' ') : c.telephone }}</a>{% else %}<span class="text-gray-300">—</span>{% endif %}</td>
+                    <td class="py-3 px-3 hidden md:table-cell text-gray-600 break-all">{{ c.email ?: '' }}</td>
+                    <td class="py-3 px-3 text-right tabular-nums">{{ c.nbCommandes }}</td>
+                    <td class="py-3 px-5 hidden sm:table-cell text-gray-500 whitespace-nowrap">{% if c.derniere %}{{ c.derniere|date('d/m/Y') }}{% if c.derniereCarte %} <span class="text-gray-400">· {{ c.derniereCarte }}</span>{% endif %}{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p id="aucunClient" class="py-12 text-center text-sm text-gray-500" {{ clients|length ? 'hidden' }}>{{ clients|length ? 'Aucun client ne correspond à la recherche.' : 'Aucun client pour l\'instant : ils sont créés à la saisie des commandes.' }}</p>
+    </div>
+</div>
+
+{# Nouveau client #}
+<div id="modalAjout" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this)fermerAjout()">
+<form method="post" action="{{ path('app_client_add') }}" class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4">
+    <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]">Nouveau client</h3></div>
+    <div class="p-6 space-y-4">
+        {{ include('client/_champs.html.twig', {client: null}) }}
+    </div>
+    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="fermerAjout()" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
+</form></div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+function ouvrirAjout() { const m = document.getElementById('modalAjout'); m.classList.remove('hidden'); m.classList.add('flex'); m.querySelector('input[name=nom]').focus(); }
+function fermerAjout() { const m = document.getElementById('modalAjout'); m.classList.add('hidden'); m.classList.remove('flex'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerAjout(); });
+
+// Recherche instantanée : nom sans accents, chiffres du téléphone, email
+const sansAccents = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const lignes = [...document.querySelectorAll('.ligne-client')];
+lignes.forEach(l => { l.dataset.cle = sansAccents(l.dataset.recherche); });
+const champ = document.getElementById('rechercheClients');
+function filtrer() {
+    const q = sansAccents(champ.value.trim()), chiffres = champ.value.replace(/\D/g, '');
+    const mots = q.split(/\s+/).filter(Boolean);
+    let n = 0;
+    lignes.forEach(l => {
+        const ok = !mots.length || mots.every(m => l.dataset.cle.includes(m)) || (chiffres.length >= 3 && l.dataset.cle.includes(chiffres));
+        l.hidden = !ok;
+        if (ok) n++;
+    });
+    document.getElementById('aucunClient').hidden = n > 0 || !lignes.length;
+    document.getElementById('compteClients').textContent = mots.length ? `${n} client${n > 1 ? 's' : ''} sur ${lignes.length}` : '';
+    sessionStorage.setItem('rechercheClients', champ.value);
+}
+champ.addEventListener('input', filtrer);
+champ.value = sessionStorage.getItem('rechercheClients') || '';
+filtrer();
+lignes.forEach(l => l.addEventListener('click', e => { if (!e.target.closest('a')) location.href = l.dataset.url; }));
+</script>
+{% endblock %}

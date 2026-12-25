@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Repository\CarteRepository;
 use App\Service\BackupService;
+use App\Service\ClientService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -39,7 +40,7 @@ class BackupController extends AbstractController
 
     /** Import JSON */
     #[Route('/import', name: 'app_backup_import', methods: ['POST'])]
-    public function import(Request $request, BackupService $service): Response
+    public function import(Request $request, BackupService $service, ClientService $clientService): Response
     {
         $file = $request->files->get('backup_file');
         if (!$file) {
@@ -59,10 +60,12 @@ class BackupController extends AbstractController
             $data = $json['data'] ?? $json;
 
             $stats = $service->import($data);
+            // Ancienne sauvegarde sans clients : fiches recréées à partir des commandes
+            $rattache = $clientService->rattacherCommandesOrphelines();
 
             $this->addFlash('success', sprintf(
-                'Restauration réussie : %d catégories, %d produits, %d commandes.',
-                $stats['categories'], $stats['produits'], $stats['commandes']
+                'Restauration réussie : %d catégories, %d produits, %d commandes, %d clients.',
+                $stats['categories'], $stats['produits'], $stats['commandes'], $stats['clients'] + $rattache['clientsCrees']
             ));
         } catch (\Throwable $e) {
             $this->addFlash('danger', 'Erreur : ' . $e->getMessage());

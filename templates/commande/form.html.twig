@@ -19,12 +19,27 @@
 <form method="post" id="commandeForm" class="flex flex-col xl:flex-row xl:items-start gap-6">
     {# Colonne gauche #}
     <div class="xl:flex-[2] min-w-0 space-y-6">
-        {# Client #}
+        {# Client : choisir un client existant (recherche par nom ou téléphone) ou en saisir un nouveau #}
+        {% set clientActuel = commande ? commande.client : clientPrerempli %}
         <div class="rounded-2xl border border-gray-200 bg-white">
             <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2"><i class="fas fa-user text-gray-400 text-sm w-4 text-center"></i><h3 class="font-semibold text-[15px] text-[#1c2434]">Client</h3></div>
-            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div><label for="nomClient" class="block text-sm font-medium text-gray-600 mb-1.5">Nom <span class="text-red-400">*</span></label><input type="text" id="nomClient" name="nom_client" required value="{{ commande ? commande.nomClient }}" placeholder="Nom et prénom" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
-                <div><label for="telephone" class="block text-sm font-medium text-gray-600 mb-1.5">Téléphone <span class="text-red-400">*</span></label><input type="tel" id="telephone" name="telephone" required value="{{ commande ? commande.telephone }}" placeholder="06 00 00 00 00" autocomplete="off" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+            <div class="p-6">
+                <input type="hidden" name="client_id" id="clientId" value="{{ clientActuel ? clientActuel.id }}">
+                <div id="clientLie" class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-blue-50 border border-blue-100 px-4 py-2.5 text-sm text-blue-900" hidden>
+                    <i class="fas fa-user-check text-blue-500 text-xs"></i>
+                    <span class="flex-1 min-w-0">Client existant : <strong id="clientLieNom"></strong> <span id="clientLieInfo" class="text-blue-700/80"></span><span id="clientLieNote" class="block text-[13px] text-amber-700" hidden></span></span>
+                    <a id="clientLieFiche" href="#" target="_blank" class="text-blue-600 hover:underline whitespace-nowrap">Voir la fiche</a>
+                    <button type="button" id="btnDelier" class="text-gray-600 hover:text-gray-900 underline whitespace-nowrap" title="Ce n'est pas ce client : saisir un nouveau client">Autre client</button>
+                </div>
+                <div class="relative">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div><label for="nomClient" class="block text-sm font-medium text-gray-600 mb-1.5">Nom <span class="text-red-400">*</span></label><input type="text" id="nomClient" name="nom_client" required value="{{ commande ? commande.nomClient : (clientPrerempli ? clientPrerempli.nom) }}" placeholder="Nom ou téléphone d'un client existant…" autocomplete="off" aria-controls="suggestionsClients" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+                        <div><label for="telephone" class="block text-sm font-medium text-gray-600 mb-1.5">Téléphone <span class="text-red-400">*</span></label><input type="tel" id="telephone" name="telephone" required value="{{ commande ? commande.telephone : (clientPrerempli ? clientPrerempli.telephoneAffiche) }}" placeholder="06 00 00 00 00" autocomplete="off" aria-controls="suggestionsClients" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+                    </div>
+                    <div id="suggestionsClients" role="listbox" aria-label="Clients existants" class="absolute z-50 left-0 right-0 top-full mt-1 bg-white rounded-xl border border-gray-200 shadow-lg max-h-80 overflow-y-auto" hidden></div>
+                </div>
+                <div class="mt-4"><label for="email" class="block text-sm font-medium text-gray-600 mb-1.5">Email <span class="font-normal text-gray-400">(facultatif)</span></label><input type="email" id="email" name="email" value="{{ clientActuel ? clientActuel.email }}" placeholder="client@exemple.fr" autocomplete="off" class="w-full md:max-w-md rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 placeholder-gray-400"></div>
+                <p id="clientNouveau" class="mt-3 text-xs text-gray-500" hidden><i class="fas fa-user-plus mr-1"></i>Nouveau client : sa fiche sera créée à l'enregistrement.</p>
             </div>
         </div>
 
@@ -170,6 +185,108 @@ lignes = [
 ];
 renderLignes();
 {% endif %}
+
+// ===== CLIENT : choisir un client existant ou en saisir un nouveau =====
+const CLIENTS = {{ clients|json_encode|raw }};
+const FICHE_CLIENT = {{ path('app_client_show', {id: 0})|json_encode|raw }}.replace(/0$/, '');
+const sansAccentsClient = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+CLIENTS.forEach(c => { c.cle = sansAccentsClient(c.nom); });
+const champNom = document.getElementById('nomClient'), champTel = document.getElementById('telephone'), champEmail = document.getElementById('email');
+const champClientId = document.getElementById('clientId'), boiteClients = document.getElementById('suggestionsClients');
+const telAffiche = t => t && t.length === 10 ? t.replace(/(\d\d)(?=\d)/g, '$1 ') : (t || '');
+const jjmm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+let suggestions = [], suggestionActive = -1;
+
+function infoClient(c) {
+    const n = c.nbCommandes;
+    return n ? `${n} commande${n > 1 ? 's' : ''}${c.derniere ? ' · dernière le ' + jjmm(c.derniere) : ''}${c.derniereCarte ? ' (' + esc(c.derniereCarte) + ')' : ''}` : 'aucune commande';
+}
+function rechercherClients() {
+    if (champClientId.value) { boiteClients.hidden = true; return; }
+    const q = sansAccentsClient(champNom.value), chiffres = (champTel.value || '').replace(/\D/g, '');
+    const depuisTel = document.activeElement === champTel;
+    let res = [];
+    if (depuisTel && chiffres.length >= 3) {
+        res = CLIENTS.filter(c => c.telephone && c.telephone.includes(chiffres));
+    } else if (!depuisTel && q.length >= 2) {
+        const mots = q.split(' ');
+        res = CLIENTS.filter(c => mots.every(m => c.cle.includes(m)))
+            .map(c => [c.cle.startsWith(q) ? 0 : c.cle.split(' ').some(w => w.startsWith(mots[0])) ? 1 : 2, c])
+            .sort((a, b) => a[0] - b[0] || b[1].nbCommandes - a[1].nbCommandes || a[1].nom.localeCompare(b[1].nom, 'fr'))
+            .map(x => x[1]);
+    }
+    suggestions = res.slice(0, 8);
+    suggestionActive = -1;
+    if (!suggestions.length) { boiteClients.hidden = true; majClientNouveau(); return; }
+    boiteClients.innerHTML = '<p class="px-4 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Clients existants</p>' + suggestions.map((c, i) => `
+        <button type="button" role="option" aria-selected="false" data-i="${i}" class="suggestion-client w-full text-left px-4 py-2.5 hover:bg-blue-50 border-t border-gray-50 block">
+            <span class="font-medium text-gray-800">${esc(c.nom)}</span>
+            <span class="text-sm text-gray-500">${c.telephone ? ' · ' + telAffiche(c.telephone) : ''}${c.email ? ' · ' + esc(c.email) : ''}</span>
+            <span class="block text-xs text-gray-400">${infoClient(c)}</span>
+        </button>`).join('');
+    boiteClients.hidden = false;
+    majClientNouveau();
+}
+function surlignerSuggestion(i) {
+    suggestionActive = i;
+    boiteClients.querySelectorAll('.suggestion-client').forEach((b, j) => {
+        b.setAttribute('aria-selected', j === i ? 'true' : 'false');
+        b.classList.toggle('bg-blue-50', j === i);
+        if (j === i) b.scrollIntoView({ block: 'nearest' });
+    });
+}
+function choisirClient(c) {
+    champClientId.value = c.id;
+    champNom.value = c.nom;
+    if (c.telephone) champTel.value = telAffiche(c.telephone);
+    champEmail.value = c.email || '';
+    boiteClients.hidden = true;
+    afficherClientLie(c);
+}
+function afficherClientLie(c) {
+    const bandeau = document.getElementById('clientLie');
+    bandeau.hidden = !c;
+    if (c) {
+        document.getElementById('clientLieNom').textContent = c.nom;
+        document.getElementById('clientLieInfo').innerHTML = '· ' + infoClient(c);
+        document.getElementById('clientLieFiche').href = FICHE_CLIENT + c.id;
+        const note = document.getElementById('clientLieNote');
+        note.hidden = !c.commentaire;
+        note.textContent = c.commentaire ? '⚠ ' + c.commentaire : '';
+    }
+    majClientNouveau();
+}
+function majClientNouveau() {
+    document.getElementById('clientNouveau').hidden = !!champClientId.value || champNom.value.trim().length < 2 || !boiteClients.hidden;
+}
+document.getElementById('btnDelier').addEventListener('click', () => {
+    champClientId.value = '';
+    champEmail.value = '';
+    afficherClientLie(null);
+    champNom.select();
+    champNom.focus();
+});
+[champNom, champTel].forEach(ch => {
+    ch.addEventListener('input', rechercherClients);
+    ch.addEventListener('focus', rechercherClients);
+    ch.addEventListener('keydown', e => {
+        if (boiteClients.hidden || !suggestions.length) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); surlignerSuggestion(Math.min(suggestionActive + 1, suggestions.length - 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); surlignerSuggestion(Math.max(suggestionActive - 1, 0)); }
+        else if (e.key === 'Enter' && suggestionActive >= 0) { e.preventDefault(); choisirClient(suggestions[suggestionActive]); }
+        else if (e.key === 'Escape') { boiteClients.hidden = true; majClientNouveau(); }
+    });
+});
+// pointerdown : choisir avant que le champ perde le focus (sinon la liste se ferme d'abord)
+boiteClients.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.suggestion-client');
+    if (b) { e.preventDefault(); choisirClient(suggestions[+b.dataset.i]); }
+});
+document.addEventListener('click', e => {
+    if (!e.target.closest('#suggestionsClients, #nomClient, #telephone')) { boiteClients.hidden = true; majClientNouveau(); }
+});
+// Client déjà rattaché (modification, ou « nouvelle commande » depuis la fiche du client)
+if (champClientId.value) afficherClientLie(CLIENTS.find(c => c.id === +champClientId.value) || null);
 
 // ===== RECHERCHE PRODUIT (instantanée, sur le catalogue de la carte) =====
 const CATALOGUE = {{ catalogue|json_encode|raw }};

@@ -61,6 +61,11 @@ class Commande
     #[ORM\Column(type: 'datetime', options: ['default' => 'CURRENT_TIMESTAMP'])]
     private \DateTimeInterface $createdAt;
 
+    /** Fiche client (la commande garde aussi sa copie du nom et du téléphone) */
+    #[ORM\ManyToOne(targetEntity: Client::class, inversedBy: 'commandes')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Client $client = null;
+
     #[ORM\ManyToOne(targetEntity: Carte::class, inversedBy: 'commandes')]
     #[ORM\JoinColumn(nullable: false)]
     private ?Carte $carte = null;
@@ -89,6 +94,9 @@ class Commande
 
     public function getTelephone(): string { return $this->telephone; }
     public function setTelephone(string $v): self { $this->telephone = $v; return $this; }
+
+    public function getClient(): ?Client { return $this->client; }
+    public function setClient(?Client $v): self { $this->client = $v; return $this; }
 
     public function getTotal(): float { return $this->total; }
     public function setTotal(float $v): self { $this->total = $v; return $this; }

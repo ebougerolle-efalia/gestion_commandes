@@ -19,6 +19,7 @@ class BackupService
             'data' => [
                 'cartes' => $this->conn->executeQuery('SELECT * FROM cartes ORDER BY id')->fetchAllAssociative(),
                 'lieux_retrait' => $this->conn->executeQuery('SELECT * FROM lieux_retrait ORDER BY ordre, id')->fetchAllAssociative(),
+                'clients' => $this->conn->executeQuery('SELECT * FROM clients ORDER BY id')->fetchAllAssociative(),
                 'categories' => $this->conn->executeQuery('SELECT * FROM categories ORDER BY carte_id, ordre')->fetchAllAssociative(),
                 'produits' => $this->conn->executeQuery('SELECT * FROM produits ORDER BY carte_id, nom')->fetchAllAssociative(),
                 'commandes' => $this->exportCommandes(),
@@ -40,7 +41,11 @@ class BackupService
         return $commandes;
     }
 
-    /** Import depuis un tableau (structure version 2.0) */
+    /**
+     * Import depuis un tableau (structure version 2.0).
+     * Les sauvegardes d'avant la gestion des clients n'ont pas de « clients » : les fiches sont alors
+     * recréées à partir des commandes (voir ClientService::rattacherCommandesOrphelines, appelé après l'import).
+     */
     public function import(array $data): array
     {
         if (!isset($data['categories'], $data['produits'], $data['commandes'])) {
@@ -53,6 +58,7 @@ class BackupService
             // Vider les tables
             $this->conn->executeStatement('DELETE FROM lignes_commande');
             $this->conn->executeStatement('DELETE FROM commandes');
+            $this->conn->executeStatement('DELETE FROM clients');
             $this->conn->executeStatement('DELETE FROM produits');
             $this->conn->executeStatement('DELETE FROM categories');
             $this->conn->executeStatement('DELETE FROM cartes');
@@ -63,6 +69,14 @@ class BackupService
                 $this->conn->executeStatement(
                     'INSERT INTO lieux_retrait (id, nom, ordre, actif, par_defaut) VALUES (?, ?, ?, ?, ?)',
                     [$lr['id'], $lr['nom'], $lr['ordre'] ?? 0, $lr['actif'] ?? 1, $lr['par_defaut'] ?? 0]
+                );
+            }
+
+            // Restaurer les clients (absents des anciennes sauvegardes)
+            foreach ($data['clients'] ?? [] as $cl) {
+                $this->conn->executeStatement(
+                    'INSERT INTO clients (id, nom, telephone, email, commentaire, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                    [$cl['id'], $cl['nom'], $cl['telephone'] ?? null, $cl['email'] ?? null, $cl['commentaire'] ?? null, $cl['created_at'] ?? date('Y-m-d H:i:s')]
                 );
             }
 
@@ -101,7 +115,7 @@ class BackupService
             // Restaurer les commandes
             foreach ($data['commandes'] as $cmd) {
                 $this->conn->executeStatement(
-                    'INSERT INTO commandes (id, numero, numero_devis, nom_client, telephone, total, acompte, date_retrait, creneau_retrait, lieu_retrait_id, retiree_le, commentaire, date_creation, created_at, carte_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO commandes (id, numero, numero_devis, nom_client, telephone, total, acompte, date_retrait, creneau_retrait, lieu_retrait_id, retiree_le, commentaire, date_creation, created_at, carte_id, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         $cmd['id'], $cmd['numero'], $cmd['numero_facture'] ?? $cmd['numero_devis'] ?? null,
                         $cmd['nom_client'], $cmd['telephone'], $cmd['total'], $cmd['acompte'],
@@ -109,6 +123,7 @@ class BackupService
                         $cmd['retiree_le'] ?? null,
                         $cmd['commentaire'] ?? null, $cmd['date_creation'],
                         $cmd['created_at'] ?? date('Y-m-d H:i:s'), $cmd['carte_id'] ?? 1,
+                        isset($data['clients']) ? ($cmd['client_id'] ?? null) : null,
                     ]
                 );
 
@@ -132,6 +147,7 @@ class BackupService
                 'categories' => count($data['categories']),
                 'produits' => count($data['produits']),
                 'commandes' => count($data['commandes']),
+                'clients' => count($data['clients'] ?? []),
             ];
         } catch (\Throwable $e) {
             $this->conn->rollBack();
