@@ -3,8 +3,29 @@
 Application de gestion des commandes pour **Pierrick Bougerolle, Charcutier-Traiteur**.
 
 - **Dépôt** : https://github.com/ebougerolle-efalia/gestion_commandes
-- **Branche** : `master`
-- **Production** : https://gestion-commandes.bougerolle.ovh
+- **Branche par défaut** : `develop` (intégration) — `master` = production
+
+## Branches et instances
+
+| Instance | URL | Branche suivie | Mise à jour | Données |
+|----------|-----|----------------|-------------|---------|
+| **Production** | https://gestion-commandes.bougerolle.ovh | `master` | automatique (webhook) | réelles |
+| **Intégration** | https://integration-commandes.bougerolle.ovh | `develop` | automatique (webhook) | fictives |
+| **Démo** | https://demo-commandes.bougerolle.ovh | `DEPLOY_BRANCH` de son `.env.local` | manuelle (`./deploy.sh`) | fictives |
+
+Circuit d'une modification :
+
+```
+branche de travail ──PR──▶ develop ──▶ intégration mise à jour : on teste
+                                 │
+                                 └──PR develop → master──▶ production mise à jour
+```
+
+1. Créer une branche depuis `develop`, ouvrir une PR **vers `develop`** (cible par défaut).
+2. Une fois fusionnée, l'intégration se redéploie seule : faire tester.
+3. Quand c'est validé, ouvrir une PR **`develop` → `master`** : la production se redéploie seule.
+
+Ne jamais pousser directement sur `master`.
 
 ## Technologies
 
@@ -139,8 +160,15 @@ gestion_commandes/
 ### Statistiques
 - KPI, panier moyen, taux d'acompte, répartition par date, lieu et catégorie, quantités par produit (PDF, Excel), comparaison entre cartes
 
+### Boutiques et paramètres
+- **Paramètres** (admin) : nom affiché, activité, logo, adresse, contact, raison sociale, SIRET, TVA, NAF, pied des éditions — repris dans l'application et sur tous les PDF
+- **Boutiques** : chaque commande appartient à une boutique ; une boutique peut avoir sa propre adresse (reprise sur ses fiches)
+- Cartes **communes, activables par boutique** ; lieux de retrait communs ou propres à une boutique
+- Utilisateurs **rattachés à des boutiques** : un vendeur ne voit que ses boutiques, l'administrateur toutes (sélecteur en haut de l'écran)
+- Avec une seule boutique, l'interface reste celle d'origine ; `app:boutiques:initialiser` (lancé à chaque déploiement) crée la boutique principale et y rattache les commandes sans boutique
+
 ### Sauvegarde
-- Export/import JSON complet, compatible ancienne version Node.js (v2.0)
+- Export/import JSON complet (boutiques et paramètres inclus), compatible ancienne version Node.js (v2.0)
 
 ## API internes (AJAX)
 
@@ -159,9 +187,9 @@ gestion_commandes/
 
 | Fichier | Rôle |
 |---------|------|
-| `deploy.sh` | Installation ET mises à jour depuis GitHub (branche `master`) |
+| `deploy.sh` | Installation ET mises à jour depuis GitHub (branche `DEPLOY_BRANCH` de `.env.local`, `master` par défaut) |
 | `setup-server.sh` | Config initiale serveur Debian/Ubuntu + Nginx + HTTPS |
-| `public/webhook.php` | Webhook GitHub — déploiement auto à chaque push |
+| `public/webhook.php` | Webhook GitHub — déploiement auto à chaque push sur la branche suivie |
 | `.env.local.example` | Modèle de configuration production |
 
 ### 1. Premier déploiement sur le serveur
@@ -207,7 +235,7 @@ cd /var/www/gestion_commandes
 
 Le script `deploy.sh` fait automatiquement :
 1. Sauvegarde la base SQLite (garde les 10 dernières dans `var/backups/` ; les sauvegardes manuelles `bougerolle-avant-*.db` ne sont pas supprimées) et programme la sauvegarde quotidienne (`backup.sh`, 2h30, 30 jours conservés dans `var/backups/quotidien/`, journal dans `var/log/backup.log`)
-2. `git pull` depuis `origin/master`
+2. `git pull` de la branche suivie (`DEPLOY_BRANCH`, sinon `master`)
 3. `composer install` (optimisé, sans dev)
 4. Migrations du schéma si nécessaire
 5. Cache clear + warmup
@@ -215,28 +243,50 @@ Le script `deploy.sh` fait automatiquement :
 
 ### 3. Déploiement automatique (webhook GitHub)
 
-Pour déclencher un déploiement à chaque `git push` sur `master` :
+Chaque instance a **son propre webhook**, qui ne redéploie que sur un push de la branche qu'elle suit (les autres pushs sont ignorés).
 
 **Sur GitHub** → Settings → Webhooks → Add webhook :
-- Payload URL : `https://gestion-commandes.bougerolle.ovh/webhook.php`
+- Payload URL : `https://<domaine-de-l-instance>/webhook.php`
 - Content type : `application/json`
-- Secret : le même que `WEBHOOK_SECRET` dans `.env.local`
+- Secret : le même que `WEBHOOK_SECRET` dans le `.env.local` de l'instance
 - Events : ☑ Just the push event
 
-Les logs du webhook sont dans `var/log/webhook.log`.
+Les logs du webhook sont dans `var/log/webhook.log` de chaque instance.
 
 ### 4. Workflow quotidien
 
 ```bash
-# Sur ton PC de dev (Windows)
-git add .
-git commit -m "Ajout nouveau produit"
-git push origin master
+git switch develop && git pull
+git switch -c ma-modification
+# … modifications …
+git add <fichiers modifiés>        # jamais git add -A (dépôt public : pas de base ni d'export)
+git commit -m "Description"
+git push -u origin ma-modification
+gh pr create                       # vers develop par défaut
 
-# → Le webhook déclenche automatiquement le déploiement
-# → Base SQLite sauvegardée avant chaque update
-# → Cache vidé, application à jour sur https://gestion-commandes.bougerolle.ovh
+# PR fusionnée → intégration à jour, on teste
+# Validé → gh pr create --base master --head develop, puis fusion → production à jour
 ```
+
+À chaque déploiement, la base SQLite est sauvegardée et le cache vidé.
+
+### 5. Créer une nouvelle instance (intégration, démo, client…)
+
+Sur le serveur, chaque instance a son dossier `/srv/<nom>`. `deploy.sh` en déduit le nom de sa sauvegarde quotidienne (`/etc/cron.d/<nom>-backup`), sans toucher aux autres instances.
+
+```bash
+git clone -b develop https://github.com/ebougerolle-efalia/gestion_commandes.git /srv/<nom>
+cd /srv/<nom>
+cp .env.local.example .env.local   # APP_SECRET et WEBHOOK_SECRET aléatoires (openssl rand -hex 32)
+echo "DEPLOY_BRANCH=develop" >> .env.local
+chown root:www-data .env.local && chmod 640 .env.local
+./deploy.sh
+
+# Données fictives (refusé si la base contient déjà des commandes — jamais sur la production)
+sudo -u www-data php bin/console app:demo:initialiser <carte.json> <mot-de-passe>
+```
+
+Puis : vhost Nginx (modèle ci-dessous, `root /srv/<nom>/public`), `certbot --nginx -d <domaine> --redirect`, sudoers `/etc/sudoers.d/<nom>` (`www-data ALL=(root) NOPASSWD: /srv/<nom>/deploy.sh ""`) et webhook GitHub pointant sur `https://<domaine>/webhook.php`.
 
 ### Configuration Nginx (référence)
 
