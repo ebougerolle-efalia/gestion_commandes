@@ -1,6 +1,8 @@
-# Gestion des Commandes — Pierrick Bougerolle
+# Gestion des Commandes
 
-Application de gestion des commandes pour **Pierrick Bougerolle, Charcutier-Traiteur**.
+Application de gestion des commandes pour les **traiteurs et commerces de bouche** : saisie en boutique, production au laboratoire, retraits, statistiques.
+
+Une instance par client, avec une ou plusieurs boutiques. Le nom, le logo et les coordonnées de chaque client se règlent dans **Paramètres** et sont repris dans l'application et sur les éditions.
 
 - **Dépôt** : https://github.com/ebougerolle-efalia/gestion_commandes
 - **Branche par défaut** : `develop` (intégration) — `master` = production
@@ -346,4 +348,4 @@ Accessible depuis tablette/autre PC via `http://<ip-du-pc>:8080`.
 
 ## Licence
 
-Privé — Pierrick Bougerolle
+Logiciel privé — tous droits réservés.
