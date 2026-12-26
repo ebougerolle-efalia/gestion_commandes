@@ -24,6 +24,7 @@ security:
                 target: app_login
     access_control:
         - { path: ^/login, roles: PUBLIC_ACCESS }
+        - { path: ^/logo$, roles: PUBLIC_ACCESS }
         - { path: ^/webhook, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: ROLE_USER }
     role_hierarchy:

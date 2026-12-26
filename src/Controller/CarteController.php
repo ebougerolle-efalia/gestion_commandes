@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Carte;
 use App\Entity\Categorie;
+use App\Repository\BoutiqueRepository;
 use App\Repository\CarteRepository;
 use App\Service\CarteService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,10 +19,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class CarteController extends AbstractController
 {
     #[Route('/', name: 'app_carte_index')]
-    public function index(CarteRepository $repo): Response
+    public function index(CarteRepository $repo, BoutiqueRepository $boutiqueRepo): Response
     {
         return $this->render('carte/index.html.twig', [
             'cartes' => $repo->findAllOrdered(),
+            'boutiques' => $boutiqueRepo->findAllOrdered(),
         ]);
     }
 
@@ -80,6 +82,21 @@ class CarteController extends AbstractController
         ));
 
         return $this->redirectToRoute('app_produit_index', ['carteId' => $carte->getId()]);
+    }
+
+    /** Boutiques où la carte est proposée (aucune cochée = toutes) */
+    #[Route('/{id}/boutiques', name: 'app_carte_boutiques', methods: ['POST'])]
+    public function boutiques(Carte $carte, Request $request, BoutiqueRepository $boutiqueRepo, EntityManagerInterface $em): Response
+    {
+        $ids = array_map('intval', $request->request->all('boutiques'));
+        $carte->setBoutiques($ids ? $boutiqueRepo->findBy(['id' => $ids]) : []);
+        $em->flush();
+
+        $this->addFlash('success', $carte->getBoutiques()->isEmpty()
+            ? sprintf('Carte "%s" proposée dans toutes les boutiques.', $carte->getNom())
+            : sprintf('Carte "%s" proposée à : %s.', $carte->getNom(), implode(', ', $carte->getBoutiques()->map(fn ($b) => $b->getNom())->toArray())));
+
+        return $this->redirectToRoute('app_carte_index');
     }
 
     #[Route('/{id}/renommer', name: 'app_carte_renommer', methods: ['POST'])]

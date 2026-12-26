@@ -149,6 +149,7 @@
                     </td>
                     <td class="py-3.5 px-3">
                         <span class="text-sm text-gray-700 font-medium">{{ cmd.nomClient }}</span>
+                        {% if boutique_courante.multi() and not boutique_courante.get() and cmd.boutique %}<span class="ml-1.5 inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 align-middle"><i class="fas fa-store mr-1 text-[9px]"></i>{{ cmd.boutique.nom }}</span>{% endif %}
                         <span class="md:hidden block text-xs text-gray-500 mt-0.5">{{ cmd.dateRetrait ? jours[cmd.dateRetrait|date('w')] ~ ' ' ~ cmd.dateRetrait|date('d/m') : 'Sans date' }}{{ cmd.creneauRetrait ? ' · ' ~ cmd.creneauRetrait }}{{ cmd.lieuRetrait ? ' · ' ~ cmd.lieuRetrait.nom }}</span>
                         <span class="md:hidden">{{ _self.badgeRetiree(cmd) }}</span>
                     </td>

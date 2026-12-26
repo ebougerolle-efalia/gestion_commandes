@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Carte;
 use App\Entity\Commande;
+use App\Service\BoutiqueCourante;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -12,21 +13,40 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class CommandeRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly BoutiqueCourante $boutiqueCourante)
     {
         parent::__construct($registry, Commande::class);
     }
 
-    /** @return Commande[] */
+    /**
+     * Condition SQL (alias « c ») limitant aux boutiques en cours / accessibles. Vide si pas de filtre.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    private function conditionBoutique(): array
+    {
+        $ids = $this->boutiqueCourante->idsFiltre();
+        if ($ids === null) {
+            return ['', []];
+        }
+        return [' AND c.boutique_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids];
+    }
+
+    /** Commandes de la carte, dans la boutique en cours (ou les boutiques accessibles) */
     public function findByCarte(Carte $carte): array
     {
-        return $this->createQueryBuilder('c')
+        $qb = $this->createQueryBuilder('c')
             ->leftJoin('c.client', 'cl')->addSelect('cl')   // fiche client affichée dans le détail : pas une requête par commande
+            ->leftJoin('c.boutique', 'b')->addSelect('b')
             ->where('c.carte = :carte')
             ->setParameter('carte', $carte)
-            ->orderBy('c.createdAt', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->orderBy('c.createdAt', 'DESC');
+
+        if (($ids = $this->boutiqueCourante->idsFiltre()) !== null) {
+            $qb->andWhere('IDENTITY(c.boutique) IN (:boutiques)')->setParameter('boutiques', $ids);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 
     /** Prochain numéro de commande pour une carte */
@@ -81,7 +101,8 @@ class CommandeRepository extends ServiceEntityRepository
     public const FILTRE_AUCUN = 'aucun';
 
     /**
-     * Conditions SQL (sur l'alias « c » de commandes) pour les filtres date / lieu de retrait.
+     * Conditions SQL (sur l'alias « c » de commandes) pour les filtres date / lieu de retrait,
+     * plus la boutique en cours (toujours appliquée).
      * Filtre vide = pas de filtre ; FILTRE_AUCUN = commandes sans date / sans lieu.
      *
      * @param array{date?: string, lieu?: string} $filtres
@@ -89,8 +110,7 @@ class CommandeRepository extends ServiceEntityRepository
      */
     private function conditionsFiltres(array $filtres): array
     {
-        $sql = '';
-        $params = [];
+        [$sql, $params] = $this->conditionBoutique();
 
         $date = $filtres['date'] ?? '';
         if ($date === self::FILTRE_AUCUN) {
@@ -312,9 +332,11 @@ class CommandeRepository extends ServiceEntityRepository
     {
         $conn = $this->getEntityManager()->getConnection();
 
+        [$where, $params] = $this->conditionBoutique();
+
         $dates = [];
         $sansDate = 0;
-        foreach ($conn->executeQuery('SELECT date_retrait, COUNT(*) nb FROM commandes WHERE carte_id = ? GROUP BY date_retrait ORDER BY date_retrait', [$carte->getId()])->fetchAllAssociative() as $r) {
+        foreach ($conn->executeQuery("SELECT c.date_retrait, COUNT(*) nb FROM commandes c WHERE c.carte_id = ? $where GROUP BY c.date_retrait ORDER BY c.date_retrait", [$carte->getId(), ...$params])->fetchAllAssociative() as $r) {
             if ($r['date_retrait'] === null) {
                 $sansDate = (int) $r['nb'];
             } else {
@@ -326,7 +348,7 @@ class CommandeRepository extends ServiceEntityRepository
         $sansLieu = 0;
         foreach ($conn->executeQuery(
             'SELECT c.lieu_retrait_id id, l.nom, COUNT(*) nb FROM commandes c LEFT JOIN lieux_retrait l ON l.id = c.lieu_retrait_id
-             WHERE c.carte_id = ? GROUP BY c.lieu_retrait_id ORDER BY l.ordre, l.nom', [$carte->getId()]
+             WHERE c.carte_id = ? ' . $where . ' GROUP BY c.lieu_retrait_id ORDER BY l.ordre, l.nom', [$carte->getId(), ...$params]
         )->fetchAllAssociative() as $r) {
             if ($r['id'] === null) {
                 $sansLieu = (int) $r['nb'];
@@ -336,5 +358,24 @@ class CommandeRepository extends ServiceEntityRepository
         }
 
         return compact('dates', 'sansDate', 'lieux', 'sansLieu');
+    }
+
+    /**
+     * Chiffre d'affaires par boutique (mêmes filtres que getStats).
+     *
+     * @param array{date?: string, lieu?: string} $filtres
+     * @return list<array{boutique: ?string, nb_commandes: int, total: float}>
+     */
+    public function getCaParBoutique(Carte $carte, array $filtres = []): array
+    {
+        [$where, $params] = $this->conditionsFiltres($filtres);
+
+        return $this->getEntityManager()->getConnection()->executeQuery(
+            "SELECT b.nom as boutique, COUNT(*) as nb_commandes, COALESCE(SUM(c.total), 0) as total
+             FROM commandes c LEFT JOIN boutiques b ON b.id = c.boutique_id
+             WHERE c.carte_id = ? $where
+             GROUP BY c.boutique_id ORDER BY b.ordre, b.nom",
+            [$carte->getId(), ...$params]
+        )->fetchAllAssociative();
     }
 }
