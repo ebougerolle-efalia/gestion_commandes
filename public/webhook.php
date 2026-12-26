@@ -4,13 +4,17 @@
  *
  * Configuration :
  * 1. Sur GitHub → Settings → Webhooks → Add webhook
- *    - Payload URL : https://gestion-commandes.bougerolle.ovh/webhook.php
+ *    - Payload URL : https://<domaine-de-l-instance>/webhook.php (un webhook par instance)
  *    - Content type : application/json
  *    - Secret : <le même que WEBHOOK_SECRET ci-dessous>
  *    - Events : Just the push event
  *
  * 2. Configurer le secret dans .env.local :
  *    WEBHOOK_SECRET=mon-secret-tres-long
+ *    DEPLOY_BRANCH=develop   (facultatif : branche suivie, master par défaut)
+ *
+ *    Instances actuelles : production → master, intégration → develop.
+ *    Les pushs sur une autre branche sont ignorés.
  *
  * 3. Autoriser www-data à lancer deploy.sh en root, sans argument :
  *    sudo visudo -f /etc/sudoers.d/gestion-commandes
