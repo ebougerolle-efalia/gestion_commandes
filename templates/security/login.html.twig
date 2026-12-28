@@ -58,7 +58,16 @@
             {% if error %}
             <div class="mb-6 flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
                 <i class="fas fa-circle-exclamation mt-0.5"></i>
-                <span>{{ error.messageKey starts with 'Ce compte' ? error.messageKey : 'Identifiant ou mot de passe incorrect.' }}</span>
+                <span>
+                    {%- if error.messageKey starts with 'Ce compte' -%}
+                        {{ error.messageKey }}
+                    {%- elseif error.messageKey starts with 'Too many failed login attempts' -%}
+                        {% set minutes = error.messageData['%minutes%'] ?? 15 %}
+                        Trop de tentatives de connexion. Réessayez dans {{ minutes }} minute{{ minutes > 1 ? 's' }}.
+                    {%- else -%}
+                        Identifiant ou mot de passe incorrect.
+                    {%- endif -%}
+                </span>
             </div>
             {% endif %}
 
