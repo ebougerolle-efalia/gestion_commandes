@@ -20,6 +20,11 @@ security:
                 check_path: app_login
                 default_target_path: app_home
                 enable_csrf: true
+            # Anti-force brute : 5 essais ratés par identifiant (et par adresse IP) en 15 minutes,
+            # puis blocage jusqu'à la fin de la fenêtre ; 25 essais ratés au total par adresse IP
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
             # « Rester connecté sur cet appareil » : cookie signé de 30 jours,
             # invalidé dès que le mot de passe change ou que le compte est désactivé
             remember_me:
