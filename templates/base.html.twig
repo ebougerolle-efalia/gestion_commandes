@@ -115,6 +115,9 @@
         {% set admin = is_granted('ROLE_ADMIN') %}
         <nav class="flex-1 py-4 px-4">
             {% if carteNav %}
+            <ul class="space-y-0.5 mb-5">
+                {{ _self.lienMenu(path('app_home'), 'gauge-high', 'Tableau de bord', route == 'app_home') }}
+            </ul>
             {{ _self.titreMenu('Boutique') }}
             <ul class="space-y-0.5 mb-5">
                 {{ _self.lienMenu(path('app_commande_index', {carteId: carteNav.id}), 'clipboard-list', 'Commandes', route in ['app_commande_index', 'app_commande_new', 'app_commande_edit']) }}

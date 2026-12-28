@@ -96,6 +96,23 @@ class LigneCommande
     public function setCommentaire(?string $v): self { $this->commentaire = $v; return $this; }
 
     public function isProduitFait(): bool { return $this->produitFait; }
+
+    /**
+     * Quantité à produire et son unité, comme la page Production (CommandeRepository::getStats) :
+     * produits commandés au poids en kg demandés, produits à peser en parts, sinon quantité/unité.
+     *
+     * @return array{0: float, 1: string}
+     */
+    public function getQuantiteProduction(): array
+    {
+        if ($this->aPeser && $this->commandeAuPoids && $this->poidsCommande > 0) {
+            return [$this->poidsCommande / 1000, 'kg'];
+        }
+        if ($this->aPeser && !$this->commandeAuPoids && $this->nombreParts > 0) {
+            return [$this->nombreParts, 'parts'];
+        }
+        return [$this->quantite, $this->aPeser ? 'kg' : $this->unite];
+    }
     public function setProduitFait(bool $v): self { $this->produitFait = $v; return $this; }
 
     /** Montant total de la ligne */
