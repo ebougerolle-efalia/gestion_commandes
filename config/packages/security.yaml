@@ -14,11 +14,21 @@ security:
         main:
             lazy: true
             provider: app_user_provider
+            user_checker: App\Security\UserChecker
             form_login:
                 login_path: app_login
                 check_path: app_login
                 default_target_path: app_home
                 enable_csrf: true
+            # « Rester connecté sur cet appareil » : cookie signé de 30 jours,
+            # invalidé dès que le mot de passe change ou que le compte est désactivé
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 2592000
+                path: /
+                samesite: lax
+                secure: auto
+                signature_properties: ['password', 'isActive']
             logout:
                 path: app_logout
                 target: app_login
