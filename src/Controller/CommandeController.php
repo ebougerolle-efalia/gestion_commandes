@@ -13,6 +13,7 @@ use App\Repository\LieuRetraitRepository;
 use App\Repository\ProduitRepository;
 use App\Service\BoutiqueCourante;
 use App\Service\CarteCourante;
+use App\Service\TableauDeBord;
 use App\Service\ClientService;
 use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,17 +36,21 @@ class CommandeController extends AbstractController
         return $commande && $this->boutiques->peutVoir($commande) ? $commande : null;
     }
 
-    /** Page d'accueil — redirige vers la première carte ou la gestion des cartes */
+    /** Page d'accueil : tableau de bord du jour (toutes les cartes proposées dans la boutique en cours) */
     #[Route('/', name: 'app_home')]
-    public function home(CarteCourante $carteCourante): Response
+    public function home(CarteCourante $carteCourante, TableauDeBord $tableau): Response
     {
-        // Dernière carte consultée, sinon celle de la dernière commande (et non la dernière créée,
-        // qui peut être une carte encore vide)
+        // Dernière carte consultée, sinon celle de la dernière commande : cible de « Nouvelle commande »
         $carte = $carteCourante->get();
         if (!$carte) {
             return $this->redirectToRoute('app_carte_index');
         }
-        return $this->redirectToRoute('app_commande_index', ['carteId' => $carte->getId()]);
+        $cartes = $carteCourante->proposees();
+
+        return $this->render('tableau_de_bord/index.html.twig', [
+            'carteNouvelle' => $carte,
+            'tb' => $tableau->calculer($cartes),
+        ]);
     }
 
     /** Liste des commandes d'une carte */

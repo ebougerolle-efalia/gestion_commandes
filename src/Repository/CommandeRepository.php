@@ -49,6 +49,37 @@ class CommandeRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
+    /**
+     * Tableau de bord : commandes des cartes données à retirer entre $du et $au (inclus),
+     * plus celles d'avant $du qui n'ont pas été retirées (en retard). Boutique en cours appliquée.
+     *
+     * @param Carte[] $cartes
+     * @return Commande[]
+     */
+    public function findPourTableauDeBord(array $cartes, \DateTimeImmutable $du, \DateTimeImmutable $au): array
+    {
+        if (!$cartes) {
+            return [];
+        }
+        $qb = $this->createQueryBuilder('c')
+            ->leftJoin('c.lignes', 'l')->addSelect('l')
+            ->leftJoin('c.lieuRetrait', 'lr')->addSelect('lr')
+            ->leftJoin('c.carte', 'ca')->addSelect('ca')
+            ->leftJoin('c.boutique', 'b')->addSelect('b')
+            ->where('c.carte IN (:cartes)')
+            ->andWhere('(c.dateRetrait >= :du AND c.dateRetrait <= :au) OR (c.dateRetrait < :du AND c.retireeLe IS NULL)')
+            ->setParameter('cartes', $cartes)
+            ->setParameter('du', $du->format('Y-m-d'))
+            ->setParameter('au', $au->format('Y-m-d'))
+            ->orderBy('c.dateRetrait')->addOrderBy('c.numero');
+
+        if (($ids = $this->boutiqueCourante->idsFiltre()) !== null) {
+            $qb->andWhere('IDENTITY(c.boutique) IN (:boutiques)')->setParameter('boutiques', $ids);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
     /** Prochain numéro de commande pour une carte */
     public function getProchainNumero(Carte $carte): string
     {
