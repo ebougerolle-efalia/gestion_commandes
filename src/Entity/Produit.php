@@ -3,6 +3,8 @@
 namespace App\Entity;
 
 use App\Repository\ProduitRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ProduitRepository::class)]
@@ -57,6 +59,19 @@ class Produit
     #[ORM\JoinColumn(nullable: false)]
     private ?Carte $carte = null;
 
+    /**
+     * Plats compris, si le produit est un menu (vide sinon). La production compte ces plats à la place du menu.
+     * @var Collection<int, Composant>
+     */
+    #[ORM\OneToMany(targetEntity: Composant::class, mappedBy: 'menu', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['ordre' => 'ASC', 'id' => 'ASC'])]
+    private Collection $composants;
+
+    public function __construct()
+    {
+        $this->composants = new ArrayCollection();
+    }
+
     public function getId(): ?int { return $this->id; }
     public function getCode(): string { return $this->code; }
     public function setCode(string $code): self { $this->code = $code; return $this; }
@@ -76,6 +91,38 @@ class Produit
     public function setCategorie(?Categorie $c): self { $this->categorie = $c; return $this; }
     public function getCarte(): ?Carte { return $this->carte; }
     public function setCarte(?Carte $carte): self { $this->carte = $carte; return $this; }
+
+    /** @return Collection<int, Composant> */
+    public function getComposants(): Collection { return $this->composants; }
+    public function isMenu(): bool { return !$this->composants->isEmpty(); }
+
+    /**
+     * Remplace la composition (les plats conservés gardent leur enregistrement).
+     *
+     * @param list<array{0: Produit, 1: float}> $plats [plat, quantité pour 1 menu]
+     */
+    public function definirComposition(array $plats): self
+    {
+        $existants = [];
+        foreach ($this->composants as $c) {
+            $existants[$c->getProduit()->getCode()] = $c;
+        }
+        $gardes = [];
+        foreach ($plats as $ordre => [$plat, $quantite]) {
+            $code = $plat->getCode();
+            $composant = $gardes[$code] = $existants[$code] ?? (new Composant())->setMenu($this)->setProduit($plat);
+            $composant->setQuantite($quantite)->setOrdre($ordre);
+            if (!$this->composants->contains($composant)) {
+                $this->composants->add($composant);
+            }
+        }
+        foreach ($existants as $code => $c) {
+            if (!isset($gardes[$code])) {
+                $this->composants->removeElement($c);
+            }
+        }
+        return $this;
+    }
 
     /** Génère un code unique à partir du nom */
     public function generateCode(): self

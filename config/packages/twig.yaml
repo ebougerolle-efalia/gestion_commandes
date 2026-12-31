@@ -6,3 +6,4 @@ twig:
         carte_courante: '@App\Service\CarteCourante'
         boutique_courante: '@App\Service\BoutiqueCourante'
         etablissement: '@App\Service\Etablissement'
+        composition_menus: '@App\Repository\ComposantRepository'

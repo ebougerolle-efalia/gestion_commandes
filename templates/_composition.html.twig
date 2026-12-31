@@ -1,0 +1,3 @@
+{# Plats compris dans une ligne « menu » (rien pour un autre produit). Paramètre : ligne, classe ou style #}
+{% set plats = composition_menus.pourLigne(ligne) %}
+{%- if plats %}<span class="{{ classe ?? '' }}" style="display:block;{{ style ?? '' }}">{% for p in plats %}{{ p.quantite != 1 ? (p.quantite|round(3)|replace({'.': ','}) ~ (p.unite == 'pièce' ? ' × ' : ' ' ~ p.unite ~ ' ')) }}{{ p.nom }}{{ not loop.last ? ' · ' }}{% endfor %}</span>{% endif -%}

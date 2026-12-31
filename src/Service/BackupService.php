@@ -25,6 +25,7 @@ class BackupService
                 'clients' => $this->conn->executeQuery('SELECT * FROM clients ORDER BY id')->fetchAllAssociative(),
                 'categories' => $this->conn->executeQuery('SELECT * FROM categories ORDER BY carte_id, ordre')->fetchAllAssociative(),
                 'produits' => $this->conn->executeQuery('SELECT * FROM produits ORDER BY carte_id, nom')->fetchAllAssociative(),
+                'composants' => $this->conn->executeQuery('SELECT * FROM composants ORDER BY menu_id, ordre')->fetchAllAssociative(),
                 'commandes' => $this->exportCommandes(),
             ],
         ];
@@ -85,6 +86,7 @@ class BackupService
             $this->conn->executeStatement('DELETE FROM lignes_commande');
             $this->conn->executeStatement('DELETE FROM commandes');
             $this->conn->executeStatement('DELETE FROM clients');
+            $this->conn->executeStatement('DELETE FROM composants');
             $this->conn->executeStatement('DELETE FROM produits');
             $this->conn->executeStatement('DELETE FROM categories');
             $this->conn->executeStatement('DELETE FROM cartes');
@@ -142,6 +144,14 @@ class BackupService
                 );
             }
 
+            // Restaurer la composition des menus (absente des anciennes sauvegardes)
+            foreach ($data['composants'] ?? [] as $co) {
+                $this->conn->executeStatement(
+                    'INSERT INTO composants (id, menu_id, produit_id, quantite, ordre) VALUES (?, ?, ?, ?, ?)',
+                    [$co['id'], $co['menu_id'], $co['produit_id'], $co['quantite'] ?? 1, $co['ordre'] ?? 0]
+                );
+            }
+
             // Restaurer les commandes
             foreach ($data['commandes'] as $cmd) {
                 $this->conn->executeStatement(
@@ -160,13 +170,14 @@ class BackupService
 
                 foreach ($cmd['lignes'] ?? [] as $l) {
                     $this->conn->executeStatement(
-                        'INSERT INTO lignes_commande (id, commande_id, produit_code, produit_nom, quantite, prix_unitaire, unite, a_peser, montant_pese, nombre_parts, commande_au_poids, poids_commande, commentaire, produit_fait) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        'INSERT INTO lignes_commande (id, commande_id, produit_code, produit_nom, quantite, prix_unitaire, unite, a_peser, montant_pese, nombre_parts, commande_au_poids, poids_commande, commentaire, produit_fait, plats_faits) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [
                             $l['id'], $l['commande_id'], $l['produit_code'], $l['produit_nom'],
                             $l['quantite'], $l['prix_unitaire'], $l['unite'] ?? 'pièce',
                             $l['a_peser'] ?? 0, $l['montant_pese'] ?? 0, $l['nombre_parts'] ?? 0,
                             $l['commande_au_poids'] ?? 0, $l['poids_commande'] ?? 0,
                             $l['commentaire'] ?? null, $l['produit_fait'] ?? 0,
+                            $l['plats_faits'] ?? null,
                         ]
                     );
                 }

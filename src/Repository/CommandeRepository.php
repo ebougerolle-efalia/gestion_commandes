@@ -180,9 +180,14 @@ class CommandeRepository extends ServiceEntityRepository
      * « parCategorie » regroupe le même décompte par catégorie, dans l'ordre des catégories de la carte.
      * « dates » liste les dates de retrait présentes (colonnes du décompte).
      *
+     * Avec $menus (plats de chaque menu, voir ComposantRepository::parCode), les menus sont remplacés par leurs plats,
+     * additionnés aux mêmes plats vendus à la carte : c'est ce que le labo doit produire. « ligne_id » vaut alors
+     * « ligne:plat » et « menu » donne le nom du menu.
+     *
      * @param array{date?: string, lieu?: string} $filtres
+     * @param array<string, list<array{id: int, code: string, nom: string, unite: string, quantite: float, categorie: ?string, categorie_ordre: ?int}>> $menus
      */
-    public function getStats(Carte $carte, array $filtres = []): array
+    public function getStats(Carte $carte, array $filtres = [], array $menus = []): array
     {
         $conn = $this->getEntityManager()->getConnection();
         [$where, $params] = $this->conditionsFiltres($filtres);
@@ -198,7 +203,7 @@ class CommandeRepository extends ServiceEntityRepository
         // (poids_commande est en grammes), ou en kg pesés si le poids demandé n'est pas connu (0 part).
         // Sinon en quantité/unité. La catégorie vient du produit de la carte (même code).
         $lignes = $conn->executeQuery(
-            "SELECT lc.id as ligne_id, lc.produit_code, lc.produit_nom, lc.produit_fait, lc.commentaire,
+            "SELECT lc.id as ligne_id, lc.produit_code, lc.produit_nom, lc.produit_fait, lc.plats_faits, lc.a_peser, lc.commentaire,
                     CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 AND lc.poids_commande > 0 THEN lc.poids_commande / 1000.0
                          WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN lc.nombre_parts
                          ELSE lc.quantite END as quantite,
@@ -216,6 +221,8 @@ class CommandeRepository extends ServiceEntityRepository
              ORDER BY c.numero",
             [$carte->getId(), ...$params]
         )->fetchAllAssociative();
+
+        $lignes = $this->detaillerMenus($lignes, $menus);
 
         $decompte = [];
         $dates = [];
@@ -288,6 +295,33 @@ class CommandeRepository extends ServiceEntityRepository
             'nbLignes' => $nbLignes,
             'nbFaites' => $nbFaites,
         ];
+    }
+
+    /** Remplace chaque ligne de menu par une ligne par plat */
+    private function detaillerMenus(array $lignes, array $menus): array
+    {
+        $detail = [];
+        foreach ($lignes as $l) {
+            $plats = $l['a_peser'] ? [] : $menus[$l['produit_code']] ?? [];
+            $faits = json_decode($l['plats_faits'] ?? '[]', true) ?: [];
+            foreach ($plats as $p) {
+                $detail[] = [
+                    'ligne_id' => $l['ligne_id'] . ':' . $p['id'],
+                    'menu' => $l['produit_nom'],
+                    'produit_code' => $p['code'],
+                    'produit_nom' => $p['nom'],
+                    'unite' => $p['unite'],
+                    'quantite' => $l['quantite'] * $p['quantite'],
+                    'produit_fait' => $l['produit_fait'] || in_array($p['id'], $faits, true),
+                    'categorie' => $p['categorie'],
+                    'categorie_ordre' => $p['categorie_ordre'],
+                ] + $l;
+            }
+            if (!$plats) {
+                $detail[] = $l + ['menu' => null];
+            }
+        }
+        return $detail;
     }
 
     /**

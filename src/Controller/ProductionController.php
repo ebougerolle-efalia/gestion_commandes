@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
+use App\Repository\ComposantRepository;
 use App\Repository\LigneCommandeRepository;
 use App\Service\BoutiqueCourante;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
@@ -17,7 +18,7 @@ use Symfony\Component\Routing\Attribute\Route;
 class ProductionController extends AbstractController
 {
     #[Route('/production/{carteId}', name: 'app_production_index', requirements: ['carteId' => '\d+'])]
-    public function index(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo): Response
+    public function index(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, ComposantRepository $composants): Response
     {
         $carte = $carteRepo->find($carteId);
         if (!$carte) {
@@ -32,13 +33,13 @@ class ProductionController extends AbstractController
             'filtres' => $filtres,
             'options' => $cmdRepo->getOptionsFiltres($carte),
             'aucun' => CommandeRepository::FILTRE_AUCUN,
-            'stats' => $cmdRepo->getStats($carte, $filtres),
+            'stats' => $cmdRepo->getStats($carte, $filtres, $composants->parCode($carte->getId())),
         ]);
     }
 
     /** Fiche labo en PDF : quantités à produire, sans aucun montant, avec les filtres de l'écran */
     #[Route('/production/{carteId}/pdf', name: 'app_production_pdf', requirements: ['carteId' => '\d+'])]
-    public function pdf(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, GotenbergPdfInterface $gotenberg): Response
+    public function pdf(int $carteId, Request $request, CarteRepository $carteRepo, CommandeRepository $cmdRepo, ComposantRepository $composants, GotenbergPdfInterface $gotenberg): Response
     {
         $carte = $carteRepo->find($carteId);
         if (!$carte) {
@@ -52,7 +53,7 @@ class ProductionController extends AbstractController
                 'filtres' => $filtres,
                 'options' => $cmdRepo->getOptionsFiltres($carte),
                 'aucun' => CommandeRepository::FILTRE_AUCUN,
-                'stats' => $cmdRepo->getStats($carte, $filtres),
+                'stats' => $cmdRepo->getStats($carte, $filtres, $composants->parCode($carte->getId())),
                 'statsParDate' => $cmdRepo->getStatsParDate($carte, $filtres),
                 'labo' => true,
             ])
@@ -67,6 +68,7 @@ class ProductionController extends AbstractController
 
     /**
      * Marquer plusieurs lignes « Fait » (ou « À faire ») d'un coup (AJAX).
+     * « lignes » : identifiants de lignes, ou « ligne:plat » pour un plat de menu.
      * La page envoie les lignes qu'elle affiche : une commande saisie entre-temps n'est pas marquée à l'insu de l'utilisateur.
      */
     #[Route('/api/lignes/production', name: 'app_production_lot', methods: ['POST'])]
@@ -79,7 +81,7 @@ class ProductionController extends AbstractController
 
         return new JsonResponse([
             'ok' => true,
-            'modifiees' => $repo->marquerProduction(array_map('intval', $data['lignes']), $data['produitFait'], $boutiques->idsFiltre()),
+            'modifiees' => $repo->marquerProduction(array_map('strval', array_filter($data['lignes'], 'is_scalar')), $data['produitFait'], $boutiques->idsFiltre()),
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\Carte;
 use App\Entity\Commande;
 use App\Repository\CommandeRepository;
+use App\Repository\ComposantRepository;
 
 /**
  * Données du tableau de bord (page d'accueil) : retraits du jour, encaissements, production à finir,
@@ -14,7 +15,7 @@ class TableauDeBord
 {
     public const NB_JOURS = 7;
 
-    public function __construct(private readonly CommandeRepository $commandes)
+    public function __construct(private readonly CommandeRepository $commandes, private readonly ComposantRepository $composants)
     {
     }
 
@@ -57,12 +58,18 @@ class TableauDeBord
                 if ($l->isProduitFait()) {
                     $j['lignesFaites']++;
                 } elseif (!$c->isRetiree() && ($date === $jour || $date === $jourDemain)) {
-                    // Reste à produire pour aujourd'hui et demain, regroupé par produit
+                    // Reste à produire pour aujourd'hui et demain, regroupé par produit (menus : par plat)
                     [$q, $unite] = $l->getQuantiteProduction();
-                    $cle = $l->getProduitNom() . '|' . $unite;
-                    $aProduire[$cle] ??= ['nom' => $l->getProduitNom(), 'unite' => $unite, 'aujourdhui' => 0.0, 'demain' => 0.0, 'commandes' => []];
-                    $aProduire[$cle][$date === $jour ? 'aujourdhui' : 'demain'] += $q;
-                    $aProduire[$cle]['commandes'][$c->getId()] = true;
+                    $plats = $this->composants->pourLigne($l);
+                    $restants = $plats
+                        ? array_map(fn ($p) => [$p['nom'], $q * $p['quantite'], $p['unite']], array_filter($plats, fn ($p) => !$l->isPlatFait($p['id'])))
+                        : [[$l->getProduitNom(), $q, $unite]];
+                    foreach ($restants as [$nom, $qte, $u]) {
+                        $cle = $nom . '|' . $u;
+                        $aProduire[$cle] ??= ['nom' => $nom, 'unite' => $u, 'aujourdhui' => 0.0, 'demain' => 0.0, 'commandes' => []];
+                        $aProduire[$cle][$date === $jour ? 'aujourdhui' : 'demain'] += $qte;
+                        $aProduire[$cle]['commandes'][$c->getId()] = true;
+                    }
                 }
             }
             unset($j);

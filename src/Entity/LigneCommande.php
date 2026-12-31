@@ -57,6 +57,14 @@ class LigneCommande
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $produitFait = false;
 
+    /**
+     * Menu en cours de production : identifiants des plats déjà faits.
+     * Null si rien n'est commencé, ou si tout est fait (produitFait).
+     * @var int[]|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $platsFaits = null;
+
     public function getId(): ?int { return $this->id; }
 
     public function getCommande(): ?Commande { return $this->commande; }
@@ -113,7 +121,11 @@ class LigneCommande
         }
         return [$this->quantite, $this->aPeser ? 'kg' : $this->unite];
     }
-    public function setProduitFait(bool $v): self { $this->produitFait = $v; return $this; }
+    /** Toute la ligne « Fait » ou « À faire » (pour un menu : tous ses plats) */
+    public function setProduitFait(bool $v): self { $this->produitFait = $v; $this->platsFaits = null; return $this; }
+
+    /** Plat d'un menu déjà fait */
+    public function isPlatFait(int $produitId): bool { return $this->produitFait || in_array($produitId, $this->platsFaits ?? [], true); }
 
     /** Montant total de la ligne */
     public function getMontant(): float

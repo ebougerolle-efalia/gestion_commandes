@@ -36,6 +36,7 @@ class CarteService
 
         // Copier les produits
         $suffix = '_c' . $nouvelle->getId();
+        $copies = [];
         foreach ($source->getProduits() as $prodSource) {
             $prod = new Produit();
             $prod->setCode($prodSource->getCode() . $suffix);
@@ -52,6 +53,18 @@ class CarteService
             }
 
             $this->em->persist($prod);
+            $copies[$prodSource->getId()] = $prod;
+        }
+
+        // Copier la composition des menus
+        foreach ($source->getProduits() as $prodSource) {
+            $plats = [];
+            foreach ($prodSource->getComposants() as $c) {
+                if (isset($copies[$c->getProduit()->getId()])) {
+                    $plats[] = [$copies[$c->getProduit()->getId()], $c->getQuantite()];
+                }
+            }
+            $copies[$prodSource->getId()]->definirComposition($plats);
         }
 
         $this->em->flush();
@@ -62,6 +75,7 @@ class CarteService
     /**
      * Crée une nouvelle carte (catégories + produits) depuis un fichier JSON :
      * {"nom": "...", "categories": [{"nom": "...", "produits": [{"nom": "...", "prix": 9.9, "unite": "pers."}]}]}
+     * Un menu peut avoir une « composition » : [{"nom": "plat de la carte", "quantite": 1}] (quantite facultative).
      * N'affecte aucune autre carte ni aucune commande.
      */
     public function importer(array $data, ?string $nomForce = null): Carte
@@ -93,6 +107,19 @@ class CarteService
             }
         }
 
+        // Compositions : chaque plat est un autre produit du fichier (nom unique), qui n'est pas lui-même un menu
+        $produits = array_merge(...array_map(fn ($c) => array_values($c['produits'] ?? []), array_values($data['categories'])));
+        $nbParNom = array_count_values(array_map(fn ($p) => trim($p['nom']), $produits));
+        $menus = array_flip(array_map(fn ($p) => trim($p['nom']), array_filter($produits, fn ($p) => !empty($p['composition']))));
+        foreach ($produits as $p) {
+            foreach ($p['composition'] ?? [] as $plat) {
+                $nomPlat = trim((string) ($plat['nom'] ?? ''));
+                if (($nbParNom[$nomPlat] ?? 0) !== 1 || isset($menus[$nomPlat]) || !is_numeric($plat['quantite'] ?? 1) || ($plat['quantite'] ?? 1) <= 0) {
+                    throw new \InvalidArgumentException(sprintf('Composition de "%s" : plat "%s" introuvable sur la carte, en double, ou lui-même un menu (ou quantité invalide).', $p['nom'], $nomPlat));
+                }
+            }
+        }
+
         return $this->em->wrapInTransaction(function () use ($data, $nom): Carte {
             $carte = new Carte();
             $carte->setNom($nom);
@@ -100,6 +127,8 @@ class CarteService
             $this->em->flush(); // Pour obtenir l'id (suffixe des codes)
 
             $codes = [];
+            $parNom = [];
+            $compositions = [];
             foreach (array_values($data['categories']) as $ordre => $c) {
                 $cat = new Categorie();
                 $cat->setNom(trim($c['nom']));
@@ -128,7 +157,14 @@ class CarteService
                     $prod->setCode($code);
 
                     $this->em->persist($prod);
+                    $parNom[$prod->getNom()] = $prod;
+                    if (!empty($p['composition']) && !$prod->isAPeser()) {
+                        $compositions[] = [$prod, $p['composition']];
+                    }
                 }
+            }
+            foreach ($compositions as [$menu, $plats]) {
+                $menu->definirComposition(array_map(fn ($plat) => [$parNom[trim($plat['nom'])], (float) ($plat['quantite'] ?? 1)], $plats));
             }
             $this->em->flush();
             $this->em->refresh($carte); // Recharge les collections (compteurs)
