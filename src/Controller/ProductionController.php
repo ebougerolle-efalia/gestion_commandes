@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Repository\CarteRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LigneCommandeRepository;
+use App\Service\BoutiqueCourante;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -69,7 +70,7 @@ class ProductionController extends AbstractController
      * La page envoie les lignes qu'elle affiche : une commande saisie entre-temps n'est pas marquée à l'insu de l'utilisateur.
      */
     #[Route('/api/lignes/production', name: 'app_production_lot', methods: ['POST'])]
-    public function lot(Request $request, LigneCommandeRepository $repo): JsonResponse
+    public function lot(Request $request, LigneCommandeRepository $repo, BoutiqueCourante $boutiques): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
         if (!is_bool($data['produitFait'] ?? null) || !is_array($data['lignes'] ?? null)) {
@@ -78,7 +79,7 @@ class ProductionController extends AbstractController
 
         return new JsonResponse([
             'ok' => true,
-            'modifiees' => $repo->marquerProduction(array_map('intval', $data['lignes']), $data['produitFait']),
+            'modifiees' => $repo->marquerProduction(array_map('intval', $data['lignes']), $data['produitFait'], $boutiques->idsFiltre()),
         ]);
     }
 

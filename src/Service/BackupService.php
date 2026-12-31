@@ -17,6 +17,9 @@ class BackupService
             'version' => '2.0',
             'date' => (new \DateTime())->format('c'),
             'data' => [
+                'parametres' => $this->conn->executeQuery('SELECT * FROM parametres')->fetchAllAssociative(),
+                'boutiques' => $this->conn->executeQuery('SELECT * FROM boutiques ORDER BY ordre, id')->fetchAllAssociative(),
+                'cartes_boutiques' => $this->conn->executeQuery('SELECT * FROM cartes_boutiques')->fetchAllAssociative(),
                 'cartes' => $this->conn->executeQuery('SELECT * FROM cartes ORDER BY id')->fetchAllAssociative(),
                 'lieux_retrait' => $this->conn->executeQuery('SELECT * FROM lieux_retrait ORDER BY ordre, id')->fetchAllAssociative(),
                 'clients' => $this->conn->executeQuery('SELECT * FROM clients ORDER BY id')->fetchAllAssociative(),
@@ -55,7 +58,30 @@ class BackupService
         $this->conn->beginTransaction();
 
         try {
+            // Boutiques et paramètres : mis à jour sans être vidés, pour garder les boutiques
+            // attribuées aux utilisateurs (absents des anciennes sauvegardes : on garde l'existant)
+            foreach ($data['boutiques'] ?? [] as $b) {
+                $this->conn->executeStatement(
+                    'INSERT INTO boutiques (id, nom, adresse, code_postal, ville, telephone, email, ordre, actif) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     ON CONFLICT(id) DO UPDATE SET nom = excluded.nom, adresse = excluded.adresse, code_postal = excluded.code_postal,
+                        ville = excluded.ville, telephone = excluded.telephone, email = excluded.email, ordre = excluded.ordre, actif = excluded.actif',
+                    [$b['id'], $b['nom'], $b['adresse'] ?? null, $b['code_postal'] ?? null, $b['ville'] ?? null,
+                     $b['telephone'] ?? null, $b['email'] ?? null, $b['ordre'] ?? 0, $b['actif'] ?? 1]
+                );
+            }
+            $colonnesParametres = array_column($this->conn->executeQuery('PRAGMA table_info(parametres)')->fetchAllAssociative(), 'name');
+            foreach ($data['parametres'] ?? [] as $p) {
+                // Colonnes connues seulement (les noms viennent du fichier importé)
+                $p = array_intersect_key($p, array_flip($colonnesParametres));
+                $colonnes = array_keys($p);
+                $this->conn->executeStatement(
+                    sprintf('INSERT OR REPLACE INTO parametres (%s) VALUES (%s)', implode(', ', $colonnes), implode(', ', array_fill(0, count($colonnes), '?'))),
+                    array_values($p)
+                );
+            }
+
             // Vider les tables
+            $this->conn->executeStatement('DELETE FROM cartes_boutiques');
             $this->conn->executeStatement('DELETE FROM lignes_commande');
             $this->conn->executeStatement('DELETE FROM commandes');
             $this->conn->executeStatement('DELETE FROM clients');
@@ -67,8 +93,8 @@ class BackupService
             // Restaurer les lieux de retrait (absents des anciennes sauvegardes)
             foreach ($data['lieux_retrait'] ?? [] as $lr) {
                 $this->conn->executeStatement(
-                    'INSERT INTO lieux_retrait (id, nom, ordre, actif, par_defaut) VALUES (?, ?, ?, ?, ?)',
-                    [$lr['id'], $lr['nom'], $lr['ordre'] ?? 0, $lr['actif'] ?? 1, $lr['par_defaut'] ?? 0]
+                    'INSERT INTO lieux_retrait (id, nom, ordre, actif, par_defaut, boutique_id) VALUES (?, ?, ?, ?, ?, ?)',
+                    [$lr['id'], $lr['nom'], $lr['ordre'] ?? 0, $lr['actif'] ?? 1, $lr['par_defaut'] ?? 0, $lr['boutique_id'] ?? null]
                 );
             }
 
@@ -90,6 +116,10 @@ class BackupService
                 }
             } else {
                 $this->conn->executeStatement("INSERT INTO cartes (id, nom) VALUES (1, 'Import')");
+            }
+
+            foreach ($data['cartes_boutiques'] ?? [] as $cb) {
+                $this->conn->executeStatement('INSERT INTO cartes_boutiques (carte_id, boutique_id) VALUES (?, ?)', [$cb['carte_id'], $cb['boutique_id']]);
             }
 
             // Restaurer les catégories
@@ -115,7 +145,7 @@ class BackupService
             // Restaurer les commandes
             foreach ($data['commandes'] as $cmd) {
                 $this->conn->executeStatement(
-                    'INSERT INTO commandes (id, numero, numero_devis, nom_client, telephone, total, acompte, date_retrait, creneau_retrait, lieu_retrait_id, retiree_le, commentaire, date_creation, created_at, carte_id, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO commandes (id, numero, numero_devis, nom_client, telephone, total, acompte, date_retrait, creneau_retrait, lieu_retrait_id, retiree_le, commentaire, date_creation, created_at, carte_id, client_id, boutique_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         $cmd['id'], $cmd['numero'], $cmd['numero_facture'] ?? $cmd['numero_devis'] ?? null,
                         $cmd['nom_client'], $cmd['telephone'], $cmd['total'], $cmd['acompte'],
@@ -124,6 +154,7 @@ class BackupService
                         $cmd['commentaire'] ?? null, $cmd['date_creation'],
                         $cmd['created_at'] ?? date('Y-m-d H:i:s'), $cmd['carte_id'] ?? 1,
                         isset($data['clients']) ? ($cmd['client_id'] ?? null) : null,
+                        $cmd['boutique_id'] ?? null,
                     ]
                 );
 
@@ -140,6 +171,11 @@ class BackupService
                     );
                 }
             }
+
+            // Commandes sans boutique (anciennes sauvegardes) : première boutique
+            $this->conn->executeStatement(
+                'UPDATE commandes SET boutique_id = (SELECT id FROM boutiques ORDER BY ordre, id LIMIT 1) WHERE boutique_id IS NULL'
+            );
 
             $this->conn->commit();
 

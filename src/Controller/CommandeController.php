@@ -11,7 +11,9 @@ use App\Repository\ClientRepository;
 use App\Repository\CommandeRepository;
 use App\Repository\LieuRetraitRepository;
 use App\Repository\ProduitRepository;
+use App\Service\BoutiqueCourante;
 use App\Service\CarteCourante;
+use App\Service\TableauDeBord;
 use App\Service\ClientService;
 use App\Service\EtiquettesService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,17 +26,31 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class CommandeController extends AbstractController
 {
-    /** Page d'accueil — redirige vers la première carte ou la gestion des cartes */
-    #[Route('/', name: 'app_home')]
-    public function home(CarteCourante $carteCourante): Response
+    public function __construct(private readonly BoutiqueCourante $boutiques)
     {
-        // Dernière carte consultée, sinon celle de la dernière commande (et non la dernière créée,
-        // qui peut être une carte encore vide)
+    }
+
+    /** Commande introuvable, ou d'une boutique à laquelle l'utilisateur n'a pas accès : 404 */
+    private function visible(?Commande $commande): ?Commande
+    {
+        return $commande && $this->boutiques->peutVoir($commande) ? $commande : null;
+    }
+
+    /** Page d'accueil : tableau de bord du jour (toutes les cartes proposées dans la boutique en cours) */
+    #[Route('/', name: 'app_home')]
+    public function home(CarteCourante $carteCourante, TableauDeBord $tableau): Response
+    {
+        // Dernière carte consultée, sinon celle de la dernière commande : cible de « Nouvelle commande »
         $carte = $carteCourante->get();
         if (!$carte) {
             return $this->redirectToRoute('app_carte_index');
         }
-        return $this->redirectToRoute('app_commande_index', ['carteId' => $carte->getId()]);
+        $cartes = $carteCourante->proposees();
+
+        return $this->render('tableau_de_bord/index.html.twig', [
+            'carteNouvelle' => $carte,
+            'tb' => $tableau->calculer($cartes),
+        ]);
     }
 
     /** Liste des commandes d'une carte */
@@ -84,6 +100,8 @@ class CommandeController extends AbstractController
             'carte' => $carte,
             'cartes' => $carteRepo->findAllOrdered(),
             'commande' => null,
+            'boutiquesSaisie' => $this->boutiques->pourSaisie($carte),
+            'boutiqueParDefaut' => $this->boutiques->parDefautPourSaisie($carte),
             'prochainNumero' => $cmdRepo->getProchainNumero($carte),
             'lieuxRetrait' => $lieuRepo->findActifs(),
             'catalogue' => $produitRepo->catalogue($carte),
@@ -109,7 +127,7 @@ class CommandeController extends AbstractController
         EntityManagerInterface $em
     ): Response {
         $carte = $carteRepo->find($carteId);
-        $commande = $cmdRepo->find($id);
+        $commande = $this->visible($cmdRepo->find($id));
         if (!$carte || !$commande) {
             throw $this->createNotFoundException();
         }
@@ -122,6 +140,8 @@ class CommandeController extends AbstractController
             'carte' => $carte,
             'cartes' => $carteRepo->findAllOrdered(),
             'commande' => $commande,
+            'boutiquesSaisie' => $this->boutiques->pourSaisie($carte, $commande),
+            'boutiqueParDefaut' => $this->boutiques->parDefautPourSaisie($carte, $commande),
             'prochainNumero' => $commande->getNumero(),
             'lieuxRetrait' => $this->lieuxProposes($lieuRepo, $commande),
             'catalogue' => $produitRepo->catalogue($carte),
@@ -159,10 +179,30 @@ class CommandeController extends AbstractController
     ): Response {
         $isNew = $commande === null;
 
+        // Boutique : celle choisie dans le formulaire, parmi celles proposées ; sinon la seule possible
+        $proposees = $this->boutiques->pourSaisie($carte, $commande);
+        $boutiqueId = (int) $request->request->get('boutique_id', '');
+        $boutique = null;
+        foreach ($proposees as $b) {
+            if ($b->getId() === $boutiqueId) {
+                $boutique = $b;
+            }
+        }
+        $boutique ??= count($proposees) === 1 ? $proposees[0] : null;
+        if ($boutique === null && $this->boutiques->multi()) {
+            $this->addFlash('danger', 'Choisissez la boutique de la commande.');
+            return $isNew
+                ? $this->redirectToRoute('app_commande_new', ['carteId' => $carte->getId()])
+                : $this->redirectToRoute('app_commande_edit', ['carteId' => $carte->getId(), 'id' => $commande->getId()]);
+        }
+
         if ($isNew) {
             $commande = new Commande();
             $commande->setCarte($carte);
             $commande->setNumero($cmdRepo->getProchainNumero($carte));
+        }
+        if ($boutique !== null) {
+            $commande->setBoutique($boutique);
         }
 
         $nomClient = trim((string) $request->request->get('nom_client', ''));
@@ -255,7 +295,7 @@ class CommandeController extends AbstractController
     #[Route('/commandes/{carteId}/supprimer/{id}', name: 'app_commande_delete', methods: ['POST'])]
     public function delete(int $carteId, int $id, CommandeRepository $repo, EntityManagerInterface $em): Response
     {
-        $commande = $repo->find($id);
+        $commande = $this->visible($repo->find($id));
         if ($commande) {
             $em->remove($commande);
             $em->flush();
@@ -268,7 +308,7 @@ class CommandeController extends AbstractController
     #[Route('/commandes/{carteId}/pdf/{id}', name: 'app_commande_pdf')]
     public function pdf(int $carteId, int $id, CommandeRepository $repo, GotenbergPdfInterface $gotenberg): Response
     {
-        $commande = $repo->find($id);
+        $commande = $this->visible($repo->find($id));
         if (!$commande) {
             throw $this->createNotFoundException();
         }
@@ -372,7 +412,7 @@ class CommandeController extends AbstractController
     #[Route('/commandes/{carteId}/devis/{id}', name: 'app_commande_devis', methods: ['POST'])]
     public function devis(int $carteId, int $id, CommandeRepository $repo, EntityManagerInterface $em): JsonResponse
     {
-        $commande = $repo->find($id);
+        $commande = $this->visible($repo->find($id));
         if (!$commande) {
             return new JsonResponse(['error' => 'Commande non trouvée'], 404);
         }
@@ -390,7 +430,7 @@ class CommandeController extends AbstractController
     #[Route('/api/commandes/{id}/retrait', name: 'app_commande_retrait', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function retrait(int $id, Request $request, CommandeRepository $repo, EntityManagerInterface $em): JsonResponse
     {
-        $commande = $repo->find($id);
+        $commande = $this->visible($repo->find($id));
         if (!$commande) {
             return new JsonResponse(['error' => 'Commande non trouvée'], 404);
         }
@@ -417,7 +457,7 @@ class CommandeController extends AbstractController
     public function toggleProduction(int $id, Request $request, EntityManagerInterface $em): JsonResponse
     {
         $ligne = $em->getRepository(LigneCommande::class)->find($id);
-        if (!$ligne) {
+        if (!$ligne || !$this->visible($ligne->getCommande())) {
             return new JsonResponse(['error' => 'Ligne non trouvée'], 404);
         }
 
@@ -433,7 +473,7 @@ class CommandeController extends AbstractController
     public function updatePoids(int $id, Request $request, EntityManagerInterface $em): JsonResponse
     {
         $ligne = $em->getRepository(LigneCommande::class)->find($id);
-        if (!$ligne) {
+        if (!$ligne || !$this->visible($ligne->getCommande())) {
             return new JsonResponse(['error' => 'Ligne non trouvée'], 404);
         }
 

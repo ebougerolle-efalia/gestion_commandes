@@ -70,6 +70,11 @@ class Commande
     #[ORM\JoinColumn(nullable: false)]
     private ?Carte $carte = null;
 
+    /** Boutique où la commande a été prise (null : commandes d'avant le multi-boutique, rattachées au déploiement) */
+    #[ORM\ManyToOne(targetEntity: Boutique::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Boutique $boutique = null;
+
     /** @var Collection<int, LigneCommande> */
     #[ORM\OneToMany(targetEntity: LigneCommande::class, mappedBy: 'commande', cascade: ['persist', 'remove'], orphanRemoval: true)]
     private Collection $lignes;
@@ -124,6 +129,9 @@ class Commande
 
     public function getCreneauRetrait(): ?string { return $this->creneauRetrait; }
     public function setCreneauRetrait(?string $v): self { $this->creneauRetrait = $v; return $this; }
+
+    public function getBoutique(): ?Boutique { return $this->boutique; }
+    public function setBoutique(?Boutique $v): self { $this->boutique = $v; return $this; }
 
     public function getLieuRetrait(): ?LieuRetrait { return $this->lieuRetrait; }
     public function setLieuRetrait(?LieuRetrait $v): self { $this->lieuRetrait = $v; return $this; }

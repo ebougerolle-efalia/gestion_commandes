@@ -1,53 +1,148 @@
+{% set c = etablissement.coordonnees() %}
 <!DOCTYPE html>
 <html lang="fr" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion — Bougerolle Commandes</title>
+    <meta name="robots" content="noindex">
+    <title>Connexion — {{ etablissement.nom() }}</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>body { font-family: 'Inter', sans-serif; }</style>
 </head>
-<body class="h-full flex items-center justify-center bg-[#1c2434]">
-    <div class="w-full max-w-sm mx-4">
-        <div class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-white flex items-center justify-center gap-3"><span class="w-10 h-10 rounded-xl bg-blue-500/20 inline-flex items-center justify-center"><i class="fas fa-store text-blue-400 text-lg"></i></span>Bougerolle</h1>
-            <p class="text-gray-400 text-sm mt-2">Gestion des Commandes — Charcutier-Traiteur</p>
+{% macro marque(etablissement, sombre) %}
+    <div class="flex items-center gap-4 min-w-0">
+        {% if etablissement.hasLogo() %}
+            <img src="{{ path('app_logo') }}" alt="" class="h-14 w-auto max-w-[140px] rounded-xl object-contain {{ sombre ? 'bg-white p-1.5' }}">
+        {% else %}
+            <span class="w-14 h-14 shrink-0 rounded-xl inline-flex items-center justify-center {{ sombre ? 'bg-white/10' : 'bg-blue-50' }}"><i class="fas fa-store text-xl {{ sombre ? 'text-blue-300' : 'text-blue-500' }}"></i></span>
+        {% endif %}
+        <div class="min-w-0">
+            <div class="text-xl font-semibold truncate {{ sombre ? 'text-white' : 'text-gray-900' }}">{{ etablissement.nom() }}</div>
+            <div class="text-sm truncate {{ sombre ? 'text-slate-400' : 'text-gray-500' }}">{{ etablissement.activite() ?: 'Gestion des commandes' }}</div>
+        </div>
+    </div>
+{% endmacro %}
+<body class="h-full bg-white">
+<div class="min-h-full flex">
+    {# ===== Panneau de marque (écrans larges) ===== #}
+    <aside class="hidden lg:flex w-[46%] relative overflow-hidden bg-[#1c2434] text-white flex-col justify-between p-14" aria-hidden="true">
+        <div class="absolute inset-0 opacity-[.07]" style="background-image:radial-gradient(circle at 1px 1px,#fff 1px,transparent 0);background-size:22px 22px"></div>
+        <div class="absolute -right-40 -bottom-40 w-[520px] h-[520px] rounded-full bg-blue-500/20 blur-3xl"></div>
+
+        <div class="relative">{{ _self.marque(etablissement, true) }}</div>
+
+        <div class="relative max-w-md">
+            <p class="text-[40px] leading-tight font-bold tracking-tight">Vos commandes,<br>de la saisie au retrait.</p>
+            <ul class="mt-10 space-y-5 text-slate-300">
+                <li class="flex gap-4"><span class="w-10 h-10 shrink-0 rounded-lg bg-white/10 flex items-center justify-center"><i class="fas fa-clipboard-list text-blue-300"></i></span><span><b class="text-white font-semibold block">Saisie en boutique</b>Clients, produits, acomptes en quelques clics</span></li>
+                <li class="flex gap-4"><span class="w-10 h-10 shrink-0 rounded-lg bg-white/10 flex items-center justify-center"><i class="fas fa-utensils text-blue-300"></i></span><span><b class="text-white font-semibold block">Production au laboratoire</b>Les quantités à préparer, jour par jour</span></li>
+                <li class="flex gap-4"><span class="w-10 h-10 shrink-0 rounded-lg bg-white/10 flex items-center justify-center"><i class="fas fa-bag-shopping text-blue-300"></i></span><span><b class="text-white font-semibold block">Retraits sans attente</b>Chaque produit pointé, rien n'est oublié</span></li>
+            </ul>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-xl p-8">
-            <h2 class="text-xl font-semibold text-gray-800 mb-6 text-center">Connexion</h2>
+        <div class="relative text-sm text-slate-400">
+            {{ [c.adresse, c.ville]|filter(v => v)|join(', ') }}{% if (c.adresse or c.ville) and c.telephone %} · {% endif %}{{ c.telephone }}
+        </div>
+    </aside>
+
+    {# ===== Formulaire ===== #}
+    <main class="flex-1 flex items-center justify-center p-6 sm:p-8">
+        <div class="w-full max-w-[400px]">
+            <div class="lg:hidden mb-10">{{ _self.marque(etablissement, false) }}</div>
+
+            <h1 class="text-[28px] font-bold text-gray-900 tracking-tight">Connexion</h1>
+            <p class="text-gray-500 mt-1.5 mb-8">Accédez à votre espace avec vos identifiants.</p>
 
             {% if error %}
-            <div class="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                {{ error.messageKey|trans(error.messageData, 'security') }}
+            <div class="mb-6 flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                <i class="fas fa-circle-exclamation mt-0.5"></i>
+                <span>
+                    {%- if error.messageKey starts with 'Ce compte' -%}
+                        {{ error.messageKey }}
+                    {%- elseif error.messageKey starts with 'Too many failed login attempts' -%}
+                        {% set minutes = error.messageData['%minutes%'] ?? 15 %}
+                        Trop de tentatives de connexion. Réessayez dans {{ minutes }} minute{{ minutes > 1 ? 's' }}.
+                    {%- else -%}
+                        Identifiant ou mot de passe incorrect.
+                    {%- endif -%}
+                </span>
             </div>
             {% endif %}
 
-            <form method="post">
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-600 mb-1.5">Identifiant</label>
-                    <input type="text" name="_username" value="{{ last_username }}" required autofocus
-                           class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                </div>
-
-                <div class="mb-6">
-                    <label class="block text-sm font-medium text-gray-600 mb-1.5">Mot de passe</label>
+            <form method="post" id="formConnexion" class="space-y-5">
+                <div>
+                    <label for="identifiant" class="block text-sm font-medium text-gray-700 mb-1.5">Identifiant</label>
                     <div class="relative">
-                        <input type="password" name="_password" id="motDePasse" required autocomplete="current-password"
-                               class="w-full rounded-lg border border-gray-200 pl-4 pr-12 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                        <button type="button" onclick="const i=document.getElementById('motDePasse');const v=i.type==='password';i.type=v?'text':'password';this.setAttribute('aria-pressed',v);this.querySelector('i').className='fas fa-'+(v?'eye-slash':'eye')" aria-label="Afficher le mot de passe" aria-pressed="false" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg text-gray-400 hover:text-gray-700 flex items-center justify-center"><i class="fas fa-eye"></i></button>
+                        <i class="fas fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm" aria-hidden="true"></i>
+                        <input type="text" id="identifiant" name="_username" value="{{ last_username }}" required {{ last_username ? '' : 'autofocus' }}
+                               autocomplete="username" autocapitalize="none" spellcheck="false"
+                               class="w-full h-12 rounded-lg border border-gray-300 pl-10 pr-4 text-[15px] text-gray-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15">
                     </div>
                 </div>
 
+                <div>
+                    <div class="flex items-center justify-between gap-3 mb-1.5">
+                        <label for="motDePasse" class="text-sm font-medium text-gray-700">Mot de passe</label>
+                        <span class="text-xs text-gray-500">Oublié ? Contactez l'administrateur</span>
+                    </div>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm" aria-hidden="true"></i>
+                        <input type="password" id="motDePasse" name="_password" required {{ last_username ? 'autofocus' }} autocomplete="current-password"
+                               aria-describedby="majuscules"
+                               class="w-full h-12 rounded-lg border border-gray-300 pl-10 pr-12 text-[15px] text-gray-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15">
+                        <button type="button" id="voirMotDePasse" aria-label="Afficher le mot de passe" aria-pressed="false"
+                                class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-md text-gray-400 hover:text-gray-700 flex items-center justify-center"><i class="fas fa-eye"></i></button>
+                    </div>
+                    <p id="majuscules" class="mt-1.5 text-xs text-amber-700" hidden><i class="fas fa-triangle-exclamation mr-1"></i>Majuscules activées</p>
+                </div>
+
+                <label class="flex items-start gap-2.5 text-sm text-gray-600 cursor-pointer">
+                    <input type="checkbox" name="_remember_me" class="mt-0.5 w-4 h-4 accent-blue-600">
+                    <span>Rester connecté sur cet appareil<span class="block text-xs text-gray-400">30 jours — à éviter sur un poste partagé</span></span>
+                </label>
+
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
 
-                <button type="submit" class="w-full rounded-lg bg-blue-500 hover:bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors">
-                    Se connecter
+                <button type="submit" id="btnConnexion"
+                        class="w-full h-12 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white font-semibold text-[15px] shadow-sm shadow-blue-600/30 transition flex items-center justify-center gap-2">
+                    <span id="btnTexte">Se connecter</span><i id="btnIcone" class="fas fa-arrow-right text-sm"></i>
                 </button>
             </form>
+
+            <p class="mt-10 text-xs text-gray-400 text-center">© {{ 'now'|date('Y') }} {{ etablissement.nom() }} · Accès réservé au personnel</p>
         </div>
-    </div>
+    </main>
+</div>
+<script>
+(() => {
+    const mdp = document.getElementById('motDePasse');
+    const voir = document.getElementById('voirMotDePasse');
+    voir.addEventListener('click', () => {
+        const visible = mdp.type === 'password';
+        mdp.type = visible ? 'text' : 'password';
+        voir.setAttribute('aria-pressed', visible);
+        voir.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+        voir.querySelector('i').className = 'fas fa-' + (visible ? 'eye-slash' : 'eye');
+    });
+
+    const majuscules = document.getElementById('majuscules');
+    const verifier = e => { if (e.getModifierState) majuscules.hidden = !e.getModifierState('CapsLock'); };
+    mdp.addEventListener('keydown', verifier);
+    mdp.addEventListener('keyup', verifier);
+    mdp.addEventListener('blur', () => { majuscules.hidden = true; });
+
+    const btn = document.getElementById('btnConnexion');
+    const enCours = oui => {
+        btn.disabled = oui;
+        document.getElementById('btnTexte').textContent = oui ? 'Connexion…' : 'Se connecter';
+        document.getElementById('btnIcone').className = oui ? 'fas fa-circle-notch fa-spin text-sm' : 'fas fa-arrow-right text-sm';
+    };
+    document.getElementById('formConnexion').addEventListener('submit', () => enCours(true));
+    // Retour arrière vers la page (cache du navigateur) : bouton de nouveau actif
+    window.addEventListener('pageshow', () => enCours(false));
+})();
+</script>
 </body>
 </html>

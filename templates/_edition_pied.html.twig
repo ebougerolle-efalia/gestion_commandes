@@ -1,0 +1,5 @@
+{# Pied des éditions PDF : date, texte libre des paramètres, mentions légales #}
+{% set p = etablissement.parametres() %}
+{% if avecTexte ?? false and p.piedEditions %}<div style="margin-bottom:6px; white-space:pre-line;">{{ p.piedEditions }}</div>{% endif %}
+Généré le {{ 'now'|date('d/m/Y à H:i') }} — {{ etablissement.nom() }}{{ etablissement.activite() ? ', ' ~ etablissement.activite() }}
+{% if p.mentionsLegales %}<br>{{ p.mentionsLegales }}{% endif %}

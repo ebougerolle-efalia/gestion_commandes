@@ -1,0 +1,68 @@
+{% extends 'base.html.twig' %}
+{% block title %}Boutiques{% endblock %}
+{% block page_title %}Boutiques <span class="ml-2 text-sm font-normal text-gray-400">({{ boutiques|length }})</span>{% endblock %}
+{% block page_actions %}<button onclick="editBoutique(null)" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Ajouter</button>{% endblock %}
+
+{% block body %}
+<div class="max-w-3xl">
+    <p class="text-sm text-gray-500 mb-5">Chaque commande est prise dans une boutique. Dès qu'il y a plusieurs boutiques actives, un sélecteur apparaît en haut de l'écran et filtre commandes, retraits, production et statistiques. Les vendeurs ne voient que les boutiques qui leur sont attribuées (page Utilisateurs), et chaque carte peut être réservée à certaines boutiques (page Cartes).</p>
+    <div class="rounded-2xl border border-gray-200 bg-white">
+        <ul class="divide-y divide-gray-50">
+            {% for b in boutiques %}
+            {% set nb = nbCommandes[b.id] ?? 0 %}
+            <li class="flex items-center justify-between gap-4 px-5 py-4 group {{ not b.actif ? 'opacity-50' }}">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <i class="fas fa-store text-gray-400 text-xs"></i>
+                        <span class="font-medium text-sm text-gray-800">{{ b.nom }}</span>
+                        <span class="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-600">{{ nb }} commande{{ nb > 1 ? 's' }}</span>
+                        {% if not b.actif %}<span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-400">Inactive</span>{% endif %}
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1 ml-6">
+                        {% if b.hasAdresse() %}{{ [b.adresse, (b.codePostal ~ ' ' ~ b.ville)|trim]|filter(v => v)|join(', ') }}{% else %}<span class="italic">Adresse de l'entreprise</span>{% endif %}
+                        {% if b.telephone %} · {{ b.telephone }}{% endif %}{% if b.email %} · {{ b.email }}{% endif %}
+                    </p>
+                </div>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                    <button onclick='editBoutique({{ {id: b.id, nom: b.nom, adresse: b.adresse, code_postal: b.codePostal, ville: b.ville, telephone: b.telephone, email: b.email, actif: b.actif}|json_encode|e("html_attr") }})' class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50" title="Modifier"><i class="fas fa-pencil-alt text-xs"></i></button>
+                    {% if nb == 0 and boutiques|length > 1 %}<form method="post" action="{{ path('app_boutique_delete', {id: b.id}) }}" class="inline" onsubmit="return confirm('Supprimer cette boutique ?')"><button class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50" title="Supprimer"><i class="fas fa-trash text-xs"></i></button></form>{% endif %}
+                </div>
+            </li>
+            {% else %}<li class="py-10 text-center text-sm text-gray-400">Aucune boutique.</li>{% endfor %}
+        </ul>
+        <div class="px-5 py-3 border-t border-gray-100 text-xs text-gray-400"><i class="fas fa-info-circle mr-1"></i>Adresse vide : les fiches commande reprennent celle des Paramètres. Une boutique qui a des commandes ne peut pas être supprimée : désactivez-la.</div>
+    </div>
+</div>
+
+<div id="boutiqueModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this)hideModal('boutiqueModal')">
+<form id="boutiqueForm" method="post" class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4">
+    <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]" id="boutiqueTitre">Boutique</h3></div>
+    <div class="p-6 grid grid-cols-6 gap-4">
+        {% set cls = 'w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20' %}
+        <div class="col-span-6"><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom *</label><input type="text" name="nom" data-champ="nom" required maxlength="100" placeholder="ex. Magasin centre-ville" class="{{ cls }}"></div>
+        <div class="col-span-6"><label class="block text-sm font-medium text-gray-600 mb-1.5">Adresse</label><input type="text" name="adresse" data-champ="adresse" maxlength="255" class="{{ cls }}"></div>
+        <div class="col-span-2"><label class="block text-sm font-medium text-gray-600 mb-1.5">Code postal</label><input type="text" name="code_postal" data-champ="code_postal" maxlength="10" class="{{ cls }}"></div>
+        <div class="col-span-4"><label class="block text-sm font-medium text-gray-600 mb-1.5">Ville</label><input type="text" name="ville" data-champ="ville" maxlength="100" class="{{ cls }}"></div>
+        <div class="col-span-3"><label class="block text-sm font-medium text-gray-600 mb-1.5">Téléphone</label><input type="text" name="telephone" data-champ="telephone" maxlength="50" class="{{ cls }}"></div>
+        <div class="col-span-3"><label class="block text-sm font-medium text-gray-600 mb-1.5">Email</label><input type="email" name="email" data-champ="email" maxlength="180" class="{{ cls }}"></div>
+        <label class="col-span-6 flex items-center gap-2.5 cursor-pointer" id="ligneActif"><input type="checkbox" name="actif" value="1" id="boutiqueActif" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Active (proposée à la saisie des commandes)</span></label>
+    </div>
+    <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="hideModal('boutiqueModal')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+</form></div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+function showModal(id){const m=document.getElementById(id);m.classList.remove('hidden');m.classList.add('flex');}
+function hideModal(id){const m=document.getElementById(id);m.classList.add('hidden');m.classList.remove('flex');}
+function editBoutique(b){
+    const f=document.getElementById('boutiqueForm');
+    f.action=b?`{{ path('app_boutique_save') }}/${b.id}`:`{{ path('app_boutique_save') }}`;
+    f.querySelectorAll('[data-champ]').forEach(i=>{i.value=b?(b[i.dataset.champ]??''):'';});
+    document.getElementById('boutiqueTitre').textContent=b?'Modifier la boutique':'Nouvelle boutique';
+    document.getElementById('ligneActif').style.display=b?'':'none';
+    document.getElementById('boutiqueActif').checked=b?b.actif:true;
+    showModal('boutiqueModal');
+}
+</script>
+{% endblock %}

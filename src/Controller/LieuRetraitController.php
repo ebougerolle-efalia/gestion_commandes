@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\LieuRetrait;
+use App\Repository\BoutiqueRepository;
 use App\Repository\LieuRetraitRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -18,16 +19,17 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class LieuRetraitController extends AbstractController
 {
     #[Route('', name: 'app_lieu_retrait_index')]
-    public function index(LieuRetraitRepository $repo): Response
+    public function index(LieuRetraitRepository $repo, BoutiqueRepository $boutiqueRepo): Response
     {
         return $this->render('lieu_retrait/index.html.twig', [
             'lieux' => $repo->findAllOrdered(),
             'nbCommandes' => $repo->countCommandesParLieu(),
+            'boutiques' => $boutiqueRepo->findAllOrdered(),
         ]);
     }
 
     #[Route('/ajouter', name: 'app_lieu_retrait_add', methods: ['POST'])]
-    public function add(Request $request, LieuRetraitRepository $repo, EntityManagerInterface $em): Response
+    public function add(Request $request, LieuRetraitRepository $repo, BoutiqueRepository $boutiqueRepo, EntityManagerInterface $em): Response
     {
         $nom = trim((string) $request->request->get('nom', ''));
         if ($nom === '') {
@@ -37,6 +39,7 @@ class LieuRetraitController extends AbstractController
 
         $lieu = (new LieuRetrait())
             ->setNom($nom)
+            ->setBoutique($boutiqueRepo->find((int) $request->request->get('boutique_id', '')))
             ->setOrdre(count($repo->findAll()));
         $em->persist($lieu);
         $em->flush();
@@ -47,7 +50,7 @@ class LieuRetraitController extends AbstractController
     }
 
     #[Route('/modifier/{id}', name: 'app_lieu_retrait_edit', methods: ['POST'])]
-    public function edit(int $id, Request $request, LieuRetraitRepository $repo, EntityManagerInterface $em): Response
+    public function edit(int $id, Request $request, LieuRetraitRepository $repo, BoutiqueRepository $boutiqueRepo, EntityManagerInterface $em): Response
     {
         $lieu = $repo->find($id);
         if (!$lieu) {
@@ -59,6 +62,9 @@ class LieuRetraitController extends AbstractController
             $lieu->setNom($nom);
         }
         $lieu->setActif($request->request->getBoolean('actif'));
+        if ($request->request->has('boutique_id')) {
+            $lieu->setBoutique($boutiqueRepo->find((int) $request->request->get('boutique_id', '')));
+        }
 
         // Un seul lieu par défaut, et forcément actif
         $parDefaut = $lieu->isActif() && $request->request->getBoolean('par_defaut');

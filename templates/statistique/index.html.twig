@@ -46,6 +46,16 @@
             {% endfor %}
         </tbody></table>
     </div>
+    {% if caParBoutique|length > 1 %}
+    <div class="rounded-2xl border border-gray-200 bg-white">
+        <div class="px-5 py-4 border-b border-gray-100"><h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-store mr-2 text-gray-400 text-sm"></i>Par boutique</h3></div>
+        <table class="w-full text-sm"><tbody class="divide-y divide-gray-50">
+            {% for row in caParBoutique %}
+            <tr><td class="py-2.5 px-5 text-gray-700">{{ row.boutique ?? 'Sans boutique' }}</td><td class="py-2.5 px-3 text-right text-gray-500 whitespace-nowrap">{{ row.nb_commandes }} cmd.</td><td class="py-2.5 px-5 text-right font-semibold text-[#1c2434] whitespace-nowrap">{{ row.total|number_format(2, ',', ' ') }} €</td></tr>
+            {% endfor %}
+        </tbody></table>
+    </div>
+    {% endif %}
     <div class="rounded-2xl border border-gray-200 bg-white">
         <div class="px-5 py-4 border-b border-gray-100"><h3 class="font-semibold text-[15px] text-[#1c2434]"><i class="fas fa-map-marker-alt mr-2 text-gray-400 text-sm"></i>Par lieu de retrait</h3></div>
         <table class="w-full text-sm"><tbody class="divide-y divide-gray-50">

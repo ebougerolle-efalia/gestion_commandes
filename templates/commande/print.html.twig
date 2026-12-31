@@ -73,8 +73,7 @@
     <table class="header-table">
         <tr>
             <td>
-                <div class="company-name">Pierrick Bougerolle</div>
-                <div class="company-sub">Charcutier - Traiteur</div>
+                {% include '_edition_entete.html.twig' with {boutique: commande.boutique} %}
             </td>
             <td>
                 <div class="cmd-label">Commande n°</div>
@@ -171,7 +170,7 @@
     </table>
 
     <div class="footer">
-        Généré le {{ 'now'|date('d/m/Y à H:i') }} — Pierrick Bougerolle, Charcutier-Traiteur
+        {% include '_edition_pied.html.twig' with {avecTexte: true} %}
     </div>
 
 </div>

@@ -5,7 +5,9 @@ TITLE="--- Configuration -------------------------------------------------------
 APPDIR="$(cd "$(dirname "$0")" && pwd)"
 PHPBIN="${PHPBIN:-php}"
 COMPOSERBIN="${COMPOSERBIN:-composer}"
-GITBRANCH="${GITBRANCH:-master}"
+# Branche suivie : GITBRANCH, sinon DEPLOY_BRANCH de .env.local (instance de démo), sinon master
+ENVBRANCH="$(sed -n 's/^DEPLOY_BRANCH=["'"'"']\{0,1\}\([^"'"'"']*\).*/\1/p' "$APPDIR/.env.local" 2>/dev/null | tail -1)"
+GITBRANCH="${GITBRANCH:-${ENVBRANCH:-master}}"
 BACKUPDIR="$APPDIR/var/backups"
 DBPATH="$APPDIR/var/data/bougerolle.db"
 WEBUSER="${WEBUSER:-www-data}"
@@ -93,6 +95,8 @@ else
 fi
 # Fiches clients des commandes qui n'en ont pas encore (sans effet si tout est rattaché)
 "$PHPBIN" bin/console app:clients:rattacher --no-interaction || warn "Rattachement des clients en échec."
+# Boutique principale, et rattachement des commandes sans boutique (sans effet si tout est rattaché)
+"$PHPBIN" bin/console app:boutiques:initialiser --no-interaction || warn "Initialisation des boutiques en échec."
 
 echo "--- Cache ---------------------------------------------------------------------"
 log "Vidage du cache…"
@@ -110,7 +114,8 @@ fi
 chmod -R 775 var
 
 echo "--- Sauvegarde quotidienne -----------------------------------------------------"
-CRONFILE="/etc/cron.d/gestion-commandes-backup"
+# Un fichier cron par instance (nom du dossier) : la démo ne remplace pas la sauvegarde de la production
+CRONFILE="/etc/cron.d/$(basename "$APPDIR")-backup"
 if [ -w /etc/cron.d ]; then
   CRONLINE="30 2 * * * root $APPDIR/backup.sh >> $APPDIR/var/log/backup.log 2>&1"
   if [ "$(cat "$CRONFILE" 2>/dev/null)" != "$CRONLINE" ]; then

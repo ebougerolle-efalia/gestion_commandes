@@ -32,6 +32,16 @@ class Carte
     #[ORM\OrderBy(['nom' => 'ASC'])]
     private Collection $produits;
 
+    /**
+     * Boutiques où la carte est proposée. Aucune = toutes les boutiques.
+     * @var Collection<int, Boutique>
+     */
+    #[ORM\ManyToMany(targetEntity: Boutique::class)]
+    #[ORM\JoinTable(name: 'cartes_boutiques')]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(onDelete: 'CASCADE')]
+    private Collection $boutiques;
+
     /** @var Collection<int, Commande> */
     #[ORM\OneToMany(targetEntity: Commande::class, mappedBy: 'carte', cascade: ['remove'])]
     #[ORM\OrderBy(['createdAt' => 'DESC'])]
@@ -43,6 +53,7 @@ class Carte
         $this->categories = new ArrayCollection();
         $this->produits = new ArrayCollection();
         $this->commandes = new ArrayCollection();
+        $this->boutiques = new ArrayCollection();
     }
 
     public function getId(): ?int { return $this->id; }
@@ -59,6 +70,25 @@ class Carte
 
     /** @return Collection<int, Commande> */
     public function getCommandes(): Collection { return $this->commandes; }
+
+    /** @return Collection<int, Boutique> */
+    public function getBoutiques(): Collection { return $this->boutiques; }
+
+    /** @param Boutique[] $boutiques */
+    public function setBoutiques(array $boutiques): self
+    {
+        $this->boutiques->clear();
+        foreach ($boutiques as $b) {
+            $this->boutiques->add($b);
+        }
+        return $this;
+    }
+
+    /** La carte est-elle proposée dans cette boutique (aucune boutique cochée = partout) */
+    public function estProposeeDans(?Boutique $boutique): bool
+    {
+        return $boutique === null || $this->boutiques->isEmpty() || $this->boutiques->contains($boutique);
+    }
 
     /** Préfixe pour les numéros de commande */
     public function getPrefix(): string
