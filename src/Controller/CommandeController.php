@@ -388,8 +388,8 @@ class CommandeController extends AbstractController
         }
 
         $criteres = $etiquettes->criteres($request);
-        $lignes = $etiquettes->filtrer($cmdRepo->findByCarte($carte), $criteres);
-        if (count($lignes) === 0) {
+        $selection = $etiquettes->filtrer($cmdRepo->findByCarte($carte), $criteres);
+        if (count($selection) === 0) {
             $this->addFlash('warning', 'Aucune étiquette ne correspond à ces critères.');
             return $this->redirectToRoute('app_commande_etiquettes', ['carteId' => $carte->getId()] + array_filter($criteres));
         }
@@ -397,7 +397,7 @@ class CommandeController extends AbstractController
         return $gotenberg->html()
             ->content('commande/etiquettes.html.twig', [
                 'carte' => $carte,
-                'lignes' => $lignes,
+                'etiquettes' => $selection,
             ])
             ->paperSize(8.27, 11.69)    // A4
             ->margins(0, 0, 0, 0)       // Pas de marge — la grille couvre toute la page

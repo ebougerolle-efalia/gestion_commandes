@@ -91,23 +91,29 @@
         .retrait {
             font-size: 8pt;
             color: #666;
-            text-align: right;
+            display: flex;
+            justify-content: space-between;
+            gap: 3mm;
         }
+        .retrait .menu { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .retrait .quand { margin-left: auto; white-space: nowrap; }
     </style>
 </head>
 <body>
     {% set allEtiquettes = [] %}
-    {% for ligne in lignes %}
+    {% for e in etiquettes %}
+        {% set ligne = e.ligne %}
         {% set cmd = ligne.commande %}
             {% set allEtiquettes = allEtiquettes|merge([{
                 numero: cmd.numero,
                 nomClient: cmd.nomClient,
-                produit: ligne.produitNom,
-                quantite: ligne.quantite,
+                produit: e.nom,
+                menu: e.menu,
+                quantite: e.quantite|round(3)|replace({'.': ','}),
                 nombreParts: ligne.nombreParts,
                 commandeAuPoids: ligne.commandeAuPoids,
                 poidsCommande: ligne.poidsCommande,
-                unite: ligne.unite,
+                unite: e.unite,
                 aPeser: ligne.aPeser,
                 commentaire: ligne.commentaire,
                 dateRetrait: cmd.dateRetrait,
@@ -131,7 +137,7 @@
                         {% if etiq.commandeAuPoids and etiq.poidsCommande > 0 %}{{ etiq.poidsCommande|number_format(0, ',', ' ') }} g
                         {% elseif not etiq.commandeAuPoids and etiq.nombreParts > 0 %}{{ etiq.nombreParts }} part{{ etiq.nombreParts > 1 ? 's' : '' }}
                         {% else %}⚖️{% endif %}
-                    {% elseif etiq.unite == 'kg' or etiq.unite == 'g' %}
+                    {% elseif etiq.unite in ['kg', 'g', 'grammes', 'parts'] %}
                         {{ etiq.quantite }} {{ etiq.unite }}
                     {% else %}
                         × {{ etiq.quantite }}
@@ -141,8 +147,8 @@
             {% if etiq.commentaire %}
             <div class="commentaire">→ {{ etiq.commentaire|length > 45 ? etiq.commentaire[:45] ~ '...' : etiq.commentaire }}</div>
             {% endif %}
-            {% if etiq.dateRetrait or etiq.lieuRetrait %}
-            <div class="retrait">{{ etiq.dateRetrait ? etiq.dateRetrait|date('d/m/Y') }}{% if etiq.dateRetrait and etiq.creneauRetrait %} · {{ etiq.creneauRetrait }}{% endif %}{% if etiq.lieuRetrait %}{{ etiq.dateRetrait ? ' · ' }}{{ etiq.lieuRetrait }}{% endif %}</div>
+            {% if etiq.menu or etiq.dateRetrait or etiq.lieuRetrait %}
+            <div class="retrait">{% if etiq.menu %}<span class="menu">{{ etiq.menu }}</span>{% endif %}<span class="quand">{{ etiq.dateRetrait ? etiq.dateRetrait|date('d/m/Y') }}{% if etiq.dateRetrait and etiq.creneauRetrait %} · {{ etiq.creneauRetrait }}{% endif %}{% if etiq.lieuRetrait %}{{ etiq.dateRetrait ? ' · ' }}{{ etiq.lieuRetrait }}{% endif %}</span></div>
             {% endif %}
         </div>
         {% endfor %}

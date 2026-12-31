@@ -4,10 +4,11 @@ namespace App\Service;
 
 use App\Entity\Commande;
 use App\Entity\LigneCommande;
+use App\Repository\ComposantRepository;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Sélection des étiquettes à imprimer (une étiquette par ligne de commande),
+ * Sélection des étiquettes à imprimer (une étiquette par ligne de commande, ou par plat pour un menu),
  * filtrées au choix par produit, date de retrait et lieu de retrait.
  * Chaque filtre est facultatif : vide = tous.
  * Ordre d'impression au choix : par retrait ou par produit.
@@ -25,6 +26,28 @@ class EtiquettesService
 
     private ?\Collator $collator = null;
 
+    public function __construct(private readonly ComposantRepository $composants)
+    {
+    }
+
+    /**
+     * Étiquettes d'une ligne de commande : une seule, ou une par plat pour un menu.
+     *
+     * @return list<array{ligne: LigneCommande, code: string, nom: string, menu: ?string, quantite: float, unite: string}>
+     */
+    private function etiquettes(LigneCommande $ligne): array
+    {
+        $plats = $this->composants->pourLigne($ligne);
+        if (!$plats) {
+            return [['ligne' => $ligne, 'code' => $ligne->getProduitCode(), 'nom' => $ligne->getProduitNom(), 'menu' => null, 'quantite' => $ligne->getQuantite(), 'unite' => $ligne->getUnite()]];
+        }
+
+        return array_map(fn (array $p) => [
+            'ligne' => $ligne, 'code' => $p['code'], 'nom' => $p['nom'], 'menu' => $ligne->getProduitNom(),
+            'quantite' => round($ligne->getQuantite() * $p['quantite'], 3), 'unite' => $p['unite'],
+        ], $plats);
+    }
+
     /** @return array{produit: string, date: string, lieu: string, tri: string} */
     public function criteres(Request $request): array
     {
@@ -41,37 +64,38 @@ class EtiquettesService
     /**
      * @param Commande[] $commandes
      * @param array{produit: string, date: string, lieu: string, tri?: string} $criteres
-     * @return LigneCommande[] Lignes à imprimer, triées selon $criteres['tri']
+     * @return list<array{ligne: LigneCommande, code: string, nom: string, menu: ?string, quantite: float, unite: string}> Étiquettes à imprimer, triées selon $criteres['tri']
      */
     public function filtrer(array $commandes, array $criteres): array
     {
-        $lignes = [];
+        $etiquettes = [];
         foreach ($commandes as $cmd) {
             if (!$this->dateCorrespond($cmd, $criteres['date']) || !$this->lieuCorrespond($cmd, $criteres['lieu'])) {
                 continue;
             }
             foreach ($cmd->getLignes() as $ligne) {
-                if ($criteres['produit'] === '' || $ligne->getProduitCode() === $criteres['produit']) {
-                    $lignes[] = $ligne;
+                foreach ($this->etiquettes($ligne) as $etiquette) {
+                    if ($criteres['produit'] === '' || $etiquette['code'] === $criteres['produit']) {
+                        $etiquettes[] = $etiquette;
+                    }
                 }
             }
         }
 
-        return $this->trier($lignes, $criteres['tri'] ?? array_key_first(self::TRIS));
+        return $this->trier($etiquettes, $criteres['tri'] ?? array_key_first(self::TRIS));
     }
 
     /**
      * Tri des étiquettes. Les commandes sans date ou sans lieu passent en dernier ;
      * dans une même commande, les produits gardent l'ordre de saisie.
      *
-     * @param LigneCommande[] $lignes
-     * @return LigneCommande[]
+     * @param list<array{ligne: LigneCommande, code: string, nom: string}> $etiquettes
      */
-    private function trier(array $lignes, string $tri): array
+    private function trier(array $etiquettes, string $tri): array
     {
         $cles = [];
-        foreach ($lignes as $i => $ligne) {
-            $cmd = $ligne->getCommande();
+        foreach ($etiquettes as $i => $etiquette) {
+            $cmd = $etiquette['ligne']->getCommande();
             $lieu = $cmd->getLieuRetrait();
             $retrait = [
                 $cmd->getDateRetrait()?->format('Y-m-d') ?? '9999',
@@ -79,11 +103,11 @@ class EtiquettesService
                 $cmd->getNumero(),
             ];
             $cles[$i] = $tri === 'produit'
-                ? [$ligne->getProduitNom(), $ligne->getProduitCode(), ...$retrait]
+                ? [$etiquette['nom'], $etiquette['code'], ...$retrait]
                 : $retrait;
         }
 
-        uksort($lignes, function (int $a, int $b) use ($cles): int {
+        uksort($etiquettes, function (int $a, int $b) use ($cles): int {
             foreach ($cles[$a] as $k => $va) {
                 $c = $this->comparer($va, $cles[$b][$k]);
                 if ($c !== 0) {
@@ -93,7 +117,7 @@ class EtiquettesService
             return $a <=> $b; // ordre de saisie
         });
 
-        return array_values($lignes);
+        return array_values($etiquettes);
     }
 
     /** Comparaison à la française (accents, majuscules, nombres dans les n°) */
@@ -127,7 +151,8 @@ class EtiquettesService
         $sansDate = $sansLieu = 0;
 
         foreach ($commandes as $cmd) {
-            $nb = count($cmd->getLignes());
+            $etiquettes = array_merge(...array_map($this->etiquettes(...), $cmd->getLignes()->getValues()));
+            $nb = count($etiquettes);
 
             if ($cmd->getDateRetrait()) {
                 $d = $cmd->getDateRetrait()->format('Y-m-d');
@@ -143,9 +168,9 @@ class EtiquettesService
                 $sansLieu += $nb;
             }
 
-            foreach ($cmd->getLignes() as $ligne) {
-                $code = $ligne->getProduitCode();
-                $produits[$code] ??= ['nom' => $ligne->getProduitNom(), 'nb' => 0];
+            foreach ($etiquettes as $etiquette) {
+                $code = $etiquette['code'];
+                $produits[$code] ??= ['nom' => $etiquette['nom'], 'nb' => 0];
                 $produits[$code]['nb']++;
             }
         }
