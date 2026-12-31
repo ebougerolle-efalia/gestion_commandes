@@ -60,7 +60,7 @@
                 {% for c in item.commandes %}
                 <li class="ligne flex items-center gap-3 py-2 text-sm" data-id="{{ c.ligne_id }}" data-fait="{{ c.produit_fait ? 1 : 0 }}" data-quantite="{{ c.quantite }}">
                     <strong class="w-20 text-right tabular-nums text-[#1c2434] whitespace-nowrap">{% if c.quantite == 0 and item.unite == 'kg' %}<span class="text-amber-600 font-medium">à peser</span>{% else %}{{ _self.nombre(c.quantite + 0) }} <span class="font-normal text-gray-500">{{ item.unite }}</span>{% endif %}</strong>
-                    <span class="flex-1 min-w-0"><span class="text-gray-800">{{ c.nom_client }}</span> <span class="block text-xs text-gray-500">{{ c.numero }}{{ c.date_retrait ? ' · ' ~ c.date_retrait|date('d/m') }}{{ c.lieu ? ' · ' ~ c.lieu }}</span>{% if c.commentaire %}<span class="block text-[13px] text-gray-600">→ {{ c.commentaire }}</span>{% endif %}</span>
+                    <span class="flex-1 min-w-0"><span class="text-gray-800">{{ c.nom_client }}</span> <span class="block text-xs text-gray-500">{{ c.numero }}{{ c.date_retrait ? ' · ' ~ c.date_retrait|date('d/m') }}{{ c.lieu ? ' · ' ~ c.lieu }}{% if c.menu %}<span class="block"><i class="fas fa-utensils text-[10px] mr-1"></i>{{ c.menu }}</span>{% endif %}</span>{% if c.commentaire %}<span class="block text-[13px] text-gray-600">→ {{ c.commentaire }}</span>{% endif %}</span>
                     <button type="button" class="ligne-fait btn min-h-11 w-24"></button>
                 </li>
                 {% endfor %}
@@ -121,12 +121,12 @@ async function marquer(p, lignes, fait) {
     const boutons = p.querySelectorAll('.tout, .ligne-fait');
     boutons.forEach(b => b.disabled = true);
     try {
-        const data = await envoyer('/api/lignes/production', { lignes: lignes.map(l => Number(l.dataset.id)), produitFait: fait });
+        const data = await envoyer('/api/lignes/production', { lignes: lignes.map(l => l.dataset.id), produitFait: fait });
         lignes.forEach(l => { l.dataset.fait = fait ? '1' : '0'; });
         majProduit(p);
         afficher();
         // Lignes réellement changées : « Annuler » ne touche pas à ce qu'un collègue avait déjà marqué
-        return lignes.filter(l => data.modifiees.includes(Number(l.dataset.id)));
+        return lignes.filter(l => data.modifiees.includes(l.dataset.id));
     } catch (e) {
         console.error(e);
         alert("La production n'a pas pu être enregistrée (connexion perdue ?). Rechargez la page puis recommencez.");

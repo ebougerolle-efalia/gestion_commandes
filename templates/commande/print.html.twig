@@ -126,6 +126,7 @@
                 <td>
                     {{ ligne.produitNom }}
                     {% if ligne.aPeser %}<span class="peser"> ⚖️</span>{% endif %}
+                    {{ include('_composition.html.twig', {ligne: ligne, style: 'font-size:8pt; color:#666; margin-top:2px;'}) }}
                     {% if ligne.commentaire %}<div class="note">→ {{ ligne.commentaire }}</div>{% endif %}
                 </td>
                 <td class="c">

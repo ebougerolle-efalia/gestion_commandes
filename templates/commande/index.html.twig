@@ -212,7 +212,7 @@
                                     <td class="py-2.5 text-gray-700 pr-3">
                                         <span>{{ ligne.produitNom }}</span>
                                         {% if ligne.aPeser %}<span class="ml-1.5 badge badge-alerte text-[11px] py-0">À peser</span>{% endif %}
-                                        {% if ligne.commentaire %}<br><span class="text-[13px] text-gray-600">→ {{ ligne.commentaire }}</span>{% endif %}
+                                        {{ include('_composition.html.twig', {ligne: ligne, classe: 'text-[13px] text-gray-500'}) }}{% if ligne.commentaire %}<br><span class="text-[13px] text-gray-600">→ {{ ligne.commentaire }}</span>{% endif %}
                                     </td>
                                     <td class="py-2.5 text-center">
                                         {% if ligne.aPeser %}

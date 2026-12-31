@@ -6,6 +6,7 @@ use App\Entity\Carte;
 use App\Entity\Produit;
 use App\Repository\CarteRepository;
 use App\Repository\CategorieRepository;
+use App\Repository\ComposantRepository;
 use App\Repository\LigneCommandeRepository;
 use App\Repository\ProduitRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,7 +25,8 @@ class ProduitController extends AbstractController
         int $carteId,
         CarteRepository $carteRepo,
         ProduitRepository $produitRepo,
-        CategorieRepository $catRepo
+        CategorieRepository $catRepo,
+        ComposantRepository $composants
     ): Response {
         $carte = $carteRepo->find($carteId);
         if (!$carte) {
@@ -36,12 +38,13 @@ class ProduitController extends AbstractController
             'cartes' => $carteRepo->findAllOrdered(),
             'categories' => $catRepo->findByCarte($carte),
             'produits' => $produitRepo->findByCarte($carte),
+            'menus' => $composants->parCode($carte->getId()),
         ]);
     }
 
     #[IsGranted('ROLE_ADMIN')]
     #[Route('/produits/{carteId}/ajouter', name: 'app_produit_add', methods: ['POST'])]
-    public function add(int $carteId, Request $request, CarteRepository $carteRepo, CategorieRepository $catRepo, EntityManagerInterface $em): Response
+    public function add(int $carteId, Request $request, CarteRepository $carteRepo, CategorieRepository $catRepo, ProduitRepository $repo, ComposantRepository $composants, EntityManagerInterface $em): Response
     {
         $carte = $carteRepo->find($carteId);
         if (!$carte) {
@@ -65,6 +68,8 @@ class ProduitController extends AbstractController
             }
         }
 
+        $this->definirComposition($produit, $request, $repo, $composants);
+
         $em->persist($produit);
         $em->flush();
 
@@ -75,7 +80,7 @@ class ProduitController extends AbstractController
 
     #[IsGranted('ROLE_ADMIN')]
     #[Route('/produits/{carteId}/modifier/{id}', name: 'app_produit_edit', methods: ['POST'])]
-    public function edit(int $carteId, int $id, Request $request, ProduitRepository $repo, CategorieRepository $catRepo, LigneCommandeRepository $ligneRepo, EntityManagerInterface $em): Response
+    public function edit(int $carteId, int $id, Request $request, ProduitRepository $repo, CategorieRepository $catRepo, LigneCommandeRepository $ligneRepo, ComposantRepository $composants, EntityManagerInterface $em): Response
     {
         $produit = $repo->find($id);
         if (!$produit) {
@@ -92,8 +97,10 @@ class ProduitController extends AbstractController
 
         $catId = $request->request->get('categorie_id');
         $produit->setCategorie($catId ? $catRepo->find($catId) : null);
+        $this->definirComposition($produit, $request, $repo, $composants);
 
         $em->flush();
+        $ligneRepo->resynchroniserMenu($produit->getCode(), $produit->getCarte()->getId(), $produit->getComposants()->map(fn ($c) => $c->getProduit()->getId())->getValues());
 
         // Les commandes déjà saisies sur cette carte prennent aussi le nouveau nom
         $nbLignes = $ligneRepo->renommerProduit($produit->getCode(), $produit->getCarte()->getId(), $produit->getNom());
@@ -106,15 +113,46 @@ class ProduitController extends AbstractController
 
     #[IsGranted('ROLE_ADMIN')]
     #[Route('/produits/{carteId}/supprimer/{id}', name: 'app_produit_delete', methods: ['POST'])]
-    public function delete(int $carteId, int $id, ProduitRepository $repo, EntityManagerInterface $em): Response
+    public function delete(int $carteId, int $id, ProduitRepository $repo, ComposantRepository $composants, LigneCommandeRepository $ligneRepo, EntityManagerInterface $em): Response
     {
         $produit = $repo->find($id);
         if ($produit) {
+            $menus = array_map(fn ($c) => $c->getMenu(), $composants->findBy(['produit' => $produit]));
+            $composants->retirerDesMenus($produit);
             $em->remove($produit);
             $em->flush();
-            $this->addFlash('success', sprintf('Produit "%s" supprimé.', $produit->getNom()));
+            foreach ($menus as $menu) {
+                $em->refresh($menu);
+                $ligneRepo->resynchroniserMenu($menu->getCode(), $menu->getCarte()->getId(), $menu->getComposants()->map(fn ($c) => $c->getProduit()->getId())->getValues());
+            }
+            $this->addFlash('success', sprintf('Produit "%s" supprimé.', $produit->getNom())
+                . ($menus ? sprintf(' Il a été retiré de %d menu(s).', count($menus)) : ''));
         }
         return $this->redirectToRoute('app_produit_index', ['carteId' => $carteId]);
+    }
+
+    /**
+     * Composition d'un menu, envoyée par le formulaire : composants[id du plat] = quantité pour 1 menu.
+     * Un menu ne contient que des plats de sa carte, qui ne sont pas eux-mêmes des menus.
+     */
+    private function definirComposition(Produit $produit, Request $request, ProduitRepository $repo, ComposantRepository $composants): void
+    {
+        if (!$produit->isAPeser() && !$request->request->has('avec_composition')) {
+            return;
+        }
+        $plats = [];
+        foreach ($produit->isAPeser() ? [] : $request->request->all('composants') as $id => $quantite) {
+            $plat = $repo->find((int) $id);
+            $quantite = round((float) str_replace(',', '.', (string) $quantite), 3);
+            if ($plat && $plat !== $produit && $plat->getCarte() === $produit->getCarte() && !$plat->isMenu() && $quantite > 0) {
+                $plats[] = [$plat, $quantite];
+            }
+        }
+        if ($plats && $produit->getId() && $composants->nbMenusAvec($produit) > 0) {
+            $this->addFlash('warning', sprintf('"%s" fait déjà partie d\'un menu : il ne peut pas être lui-même un menu.', $produit->getNom()));
+            $plats = [];
+        }
+        $produit->definirComposition($plats);
     }
 
     /** API recherche produits (autocomplétion) */

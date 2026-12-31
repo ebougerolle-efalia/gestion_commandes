@@ -129,6 +129,7 @@ gestion_commandes/
 - Header fixe, contenu scrollable indépendamment
 
 ### Production et retraits
+- **Menus** : un produit peut contenir d'autres plats de la carte (page Produits) ; la production compte et marque « Fait » chaque plat, additionné aux ventes à la carte. Le prix et les statistiques de vente restent ceux du menu
 - **Production** : par produit, « Tout marquer fait » en une fois, ou commande par commande, fiche labo PDF sans montants
 - **Retraits** : une fiche par commande (retraits du jour par défaut), produits à cocher un par un avant de valider
 - **Affluence** : retraits prévus par plage horaire (heure creuse à conseiller) et retraits effectués, à l'échelle de 15 min à un jour

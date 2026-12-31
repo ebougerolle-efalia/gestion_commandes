@@ -1,7 +1,20 @@
 {% extends 'base.html.twig' %}
 {% block title %}Produits — {{ carte.nom }}{% endblock %}
 {% block page_title %}Produits <span class="ml-2 text-sm font-normal text-gray-400">({{ produits|length }})</span>{% endblock %}
-{% block page_actions %}<button onclick="document.getElementById('addModal').classList.remove('hidden');document.getElementById('addModal').classList.add('flex')" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Ajouter</button>{% endblock %}
+{% block page_actions %}<button onclick="initComposition(document.getElementById('addModal'), null);document.getElementById('addModal').classList.remove('hidden');document.getElementById('addModal').classList.add('flex')" class="btn btn-primary"><i class="fas fa-plus text-[11px]"></i> Ajouter</button>{% endblock %}
+
+{# Composition d'un menu : plats ajoutés un par un, avec leur quantité pour 1 menu #}
+{% macro composition() %}
+<fieldset class="composition rounded-lg border border-gray-200 p-3">
+    <legend class="px-1 text-sm font-medium text-gray-600">Menu : plats compris</legend>
+    <input type="hidden" name="avec_composition" value="1">
+    <p class="compo-aide text-xs text-gray-500 mb-2">Pour un menu, ajoutez ses plats : la production comptera chaque plat. Laissez vide pour un produit simple.</p>
+    <ul class="compo-plats space-y-1.5"></ul>
+    <select class="compo-ajout mt-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-blue-400 bg-white" aria-label="Ajouter un plat au menu"></select>
+</fieldset>
+{% endmacro %}
+
+{% block stylesheets %}<style>.composition[hidden], .compo-ajout[hidden] { display:none; }</style>{% endblock %}
 
 {% block body %}
 <div class="rounded-2xl border border-gray-200 bg-white">
@@ -40,7 +53,7 @@
             <tbody class="divide-y divide-gray-50">
                 {% for p in produits %}
                 <tr class="produit-row hover:bg-gray-50/50 transition-colors {{ not p.actif ? 'opacity-50' }}" data-search="{{ p.nom|lower }} {{ p.categorie ? p.categorie.nom|lower : '' }}">
-                    <td class="py-3 px-5 font-medium text-gray-700">{{ p.nom }}</td>
+                    <td class="py-3 px-5 font-medium text-gray-700">{{ p.nom }}{% if menus[p.code] is defined %}<span class="block text-xs font-normal text-gray-500 mt-0.5"><i class="fas fa-utensils text-[10px] mr-1"></i>{{ menus[p.code]|map(m => m.nom)|join(' · ') }}</span>{% endif %}</td>
                     <td class="py-3 px-3 text-gray-500">{{ p.categorie ? p.categorie.nom : '—' }}</td>
                     <td class="py-3 px-3 text-right font-semibold text-gray-700">{{ p.prix|number_format(2, ',', ' ') }} €</td>
                     <td class="py-3 px-3 text-center text-gray-500">{{ p.unite }}</td>
@@ -49,7 +62,7 @@
                     <td class="py-3 px-5 text-center">
                         <div class="inline-flex items-center gap-1">
                             <button onclick="editProduit({{ p.id }}, {{ p.nom|json_encode }}, {{ p.prix }}, {{ p.unite|json_encode }}, {{ p.aPeser?'true':'false' }}, {{ p.commandeAuPoids?'true':'false' }}, {{ p.actif?'true':'false' }}, {{ p.categorie?p.categorie.id:'null' }})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors"><i class="fas fa-pencil-alt text-xs"></i></button>
-                            <form method="post" action="{{ path('app_produit_delete', {carteId: carte.id, id: p.id}) }}" class="inline" onsubmit="return confirm('Supprimer ?')"><button class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"><i class="fas fa-trash text-xs"></i></button></form>
+                            <form method="post" action="{{ path('app_produit_delete', {carteId: carte.id, id: p.id}) }}" class="inline" onsubmit="return confirm(messageSuppression({{ p.id }}))"><button class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"><i class="fas fa-trash text-xs"></i></button></form>
                         </div>
                     </td>
                 </tr>
@@ -67,7 +80,7 @@
 
 {# Add Modal #}
 <div id="addModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this){this.classList.add('hidden');this.classList.remove('flex')}">
-<form method="post" action="{{ path('app_produit_add', {carteId: carte.id}) }}" class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4">
+<form method="post" action="{{ path('app_produit_add', {carteId: carte.id}) }}" class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 max-h-[92vh] overflow-y-auto">
     <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]"><i class="fas fa-plus text-blue-500 mr-2 text-sm"></i>Nouveau produit</h3></div>
     <div class="p-6 space-y-4">
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom *</label><input type="text" name="nom" required class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"></div>
@@ -78,13 +91,14 @@
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Catégorie</label><select name="categorie_id" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 bg-white"><option value="">— Sans —</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.nom }}</option>{% endfor %}</select></div>
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="a_peser" value="1" class="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500/20"><span class="text-sm text-gray-600">Produit à peser (prix au kg)</span></label>
         <label class="flex items-center gap-2.5 cursor-pointer pl-6"><input type="checkbox" name="commande_au_poids" value="1" class="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500/20"><span class="text-sm text-gray-600">Commandé au poids (en grammes, sinon en parts)</span></label>
+        {{ _self.composition() }}
     </div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
 </form></div>
 
 {# Edit Modal #}
 <div id="editModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/50" onclick="if(event.target===this){this.classList.add('hidden');this.classList.remove('flex')}">
-<form id="editForm" method="post" class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4">
+<form id="editForm" method="post" class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 max-h-[92vh] overflow-y-auto">
     <div class="px-6 py-4 border-b border-gray-100"><h3 class="font-semibold text-[#1c2434]"><i class="fas fa-pencil-alt text-blue-500 mr-2 text-sm"></i>Modifier</h3></div>
     <div class="p-6 space-y-4">
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Nom *</label><input type="text" name="nom" id="editNom" required class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20"></div>
@@ -95,6 +109,7 @@
         <div><label class="block text-sm font-medium text-gray-600 mb-1.5">Catégorie</label><select name="categorie_id" id="editCat" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 bg-white"><option value="">— Sans —</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.nom }}</option>{% endfor %}</select></div>
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="a_peser" value="1" id="editAPeser" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">À peser</span></label>
         <label class="flex items-center gap-2.5 cursor-pointer pl-6"><input type="checkbox" name="commande_au_poids" value="1" id="editCommandeAuPoids" class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Commandé au poids (en grammes, sinon en parts)</span></label>
+        {{ _self.composition() }}
         <label class="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" name="actif" value="1" id="editActif" checked class="w-4 h-4 rounded border-gray-300 text-blue-500"><span class="text-sm text-gray-600">Actif</span></label>
     </div>
     <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3"><button type="button" onclick="this.closest('.fixed').classList.add('hidden');this.closest('.fixed').classList.remove('flex')" class="btn btn-secondary">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
@@ -113,7 +128,61 @@ function editProduit(id, nom, prix, unite, aPeser, commandeAuPoids, actif, catId
     document.getElementById('editActif').checked = actif;
     document.getElementById('editCat').value = catId || '';
     const m = document.getElementById('editModal');
+    initComposition(m, id);
     m.classList.remove('hidden'); m.classList.add('flex');
+}
+
+// ===== COMPOSITION DES MENUS =====
+{% set plats = [] %}{% for p in produits %}{% set plats = plats|merge([{id: p.id, nom: p.nom, unite: p.aPeser ? 'parts' : p.unite, actif: p.actif, categorie: p.categorie ? p.categorie.nom : 'Sans catégorie', plats: (menus[p.code] ?? [])|map(m => {id: m.id, quantite: m.quantite})}]) %}{% endfor %}
+const PLATS = {{ plats|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_UNESCAPED_UNICODE'))|raw }};
+const platParId = new Map(PLATS.map(p => [p.id, p]));
+const dansUnMenu = id => PLATS.filter(p => p.plats.some(x => x.id === id));
+
+const messageSuppression = id => { const m = dansUnMenu(id); return m.length ? `Ce plat fait partie de ${m.length} menu${m.length > 1 ? 's' : ''} : il en sera retiré. Supprimer ?` : 'Supprimer ?'; };
+
+function initComposition(modal, id) {
+    const zone = modal.querySelector('.composition'), liste = zone.querySelector('.compo-plats'), ajout = zone.querySelector('.compo-ajout');
+    const aPeser = modal.querySelector('[name=a_peser]');
+    const menus = id ? dansUnMenu(id) : [];
+    let choisis = id ? platParId.get(id).plats.map(x => ({ ...x })) : [];
+
+    const aide = zone.querySelector('.compo-aide');
+    aide.textContent = menus.length ? `Fait partie de : ${menus.map(m => m.nom).join(', ')}.`
+        : 'Pour un menu, ajoutez ses plats : la production comptera chaque plat. Laissez vide pour un produit simple.';
+    ajout.hidden = menus.length > 0;
+
+    function dessiner() {
+        liste.replaceChildren(...choisis.map(x => {
+            const p = platParId.get(x.id), li = document.createElement('li');
+            li.className = 'flex items-center gap-2 text-sm text-gray-700';
+            const nom = Object.assign(document.createElement('span'), { className: 'flex-1 min-w-0', textContent: p.nom });
+            const qte = Object.assign(document.createElement('input'), { type: 'number', name: `composants[${p.id}]`, value: x.quantite, min: '0.001', step: 'any', required: true,
+                className: 'w-16 rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-right outline-none focus:border-blue-400' });
+            qte.setAttribute('aria-label', `Quantité de ${p.nom} pour 1 menu`);
+            qte.addEventListener('input', () => { x.quantite = qte.value; });
+            const unite = Object.assign(document.createElement('span'), { className: 'w-10 text-xs text-gray-500', textContent: p.unite });
+            const oter = Object.assign(document.createElement('button'), { type: 'button', innerHTML: '<i class="fas fa-times text-xs"></i>',
+                className: 'w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50' });
+            oter.setAttribute('aria-label', `Retirer ${p.nom} du menu`);
+            oter.addEventListener('click', () => { choisis = choisis.filter(y => y !== x); dessiner(); });
+            li.append(nom, qte, unite, oter);
+            return li;
+        }));
+        // Plats possibles : produits simples de la carte, pas déjà choisis
+        ajout.replaceChildren(new Option('+ Ajouter un plat…', ''));
+        const groupes = new Map();
+        PLATS.filter(p => p.id !== id && !p.plats.length && !choisis.some(x => x.id === p.id)).forEach(p => {
+            if (!groupes.has(p.categorie)) groupes.set(p.categorie, Object.assign(document.createElement('optgroup'), { label: p.categorie }));
+            groupes.get(p.categorie).append(new Option(p.nom + (p.actif ? '' : ' (inactif)'), p.id));
+        });
+        ajout.append(...groupes.values());
+    }
+    ajout.onchange = () => { if (ajout.value) { choisis.push({ id: Number(ajout.value), quantite: 1 }); dessiner(); } };
+    // Un produit à peser ne peut pas être un menu
+    const majPeser = () => { zone.hidden = aPeser.checked; zone.disabled = aPeser.checked; };
+    aPeser.onchange = majPeser;
+    majPeser();
+    dessiner();
 }
 
 // ===== PAGINATION =====
