@@ -52,6 +52,7 @@
                 <div class="text-right flex-shrink-0">
                     <strong class="reste block text-lg tabular-nums {{ cmd.reste > 0 ? 'text-red-600' : 'text-green-600' }}">{{ cmd.reste > 0 ? cmd.reste|number_format(2, ',', ' ') ~ ' €' : (cmd.nbAPeser > 0 ? '—' : 'Soldé') }}</strong>
                     <span class="a-encaisser text-xs text-gray-500" {{ cmd.reste > 0 ? '' : 'hidden' }}>à encaisser</span>
+                    {% if cmd.acompte > 0 %}<span class="block mt-0.5 text-xs text-gray-500 tabular-nums">Total{{ cmd.nbAPeser > 0 ? ' provisoire' }} {{ cmd.total|number_format(2, ',', ' ') }} €<br>Acompte {{ cmd.acompte|number_format(2, ',', ' ') }} €</span>{% endif %}
                 </div>
             </div>
             <ul class="mt-3 text-[15px] text-gray-700 divide-y divide-gray-100">
