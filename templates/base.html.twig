@@ -96,15 +96,17 @@
     {# ===== MENU LATÉRAL ===== #}
     <aside id="sidebar" class="sidebar fixed inset-y-0 left-0 z-50 flex flex-col overflow-y-auto overflow-x-hidden" aria-label="Menu principal">
         <div class="flex items-center border-b border-white/[.06]">
-            <a href="{{ path('app_home') }}" class="sb-logo flex-1 flex items-center gap-3 px-7 py-5" title="Accueil">
+            <a href="{{ path('app_home') }}" class="sb-logo flex-1 min-w-0 flex items-center gap-3 px-7 max-lg:pr-1 py-5" title="Accueil">
                 {% if etablissement.hasLogo() %}
-                <img src="{{ path('app_logo') }}" alt="" class="w-8 h-8 rounded-lg object-contain bg-white p-0.5 flex-shrink-0">
+                <img src="{{ path('app_logo') }}" alt="" class="w-10 h-10 -my-1 rounded-lg object-contain bg-white p-0.5 flex-shrink-0">
                 {% else %}
                 <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-store text-blue-400 text-sm"></i>
                 </div>
                 {% endif %}
-                <span class="sb-label text-xl text-white font-semibold tracking-tight truncate">{{ etablissement.nom() }}</span>
+                {# Nom long : deux lignes plus petites, sans changer la hauteur du bandeau #}
+                {% set nomLong = etablissement.nom()|length > 16 %}
+                <span class="sb-label min-w-0 text-white font-semibold tracking-tight {{ nomLong ? 'text-[15px] leading-[18px] -my-1 line-clamp-2 text-balance' : 'text-xl truncate' }}" title="{{ etablissement.nom() }}">{{ etablissement.nom() }}</span>
             </a>
             <button type="button" onclick="toggleSidebar()" class="sb-label lg:hidden mr-4 w-10 h-10 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center" aria-label="Fermer le menu"><i class="fas fa-times"></i></button>
         </div>
