@@ -38,7 +38,7 @@
     </div>
 </div>
 
-<div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start" id="fiches">
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start" id="fiches">
     {% for cmd in commandes %}
     {% set nbAFaire = cmd.lignes|filter(l => not l.produitFait)|length %}
     <article class="fiche rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 {{ cmd.retiree ? 'retiree' }}" data-id="{{ cmd.id }}" data-client="{{ cmd.nomClient }}" data-retiree="{{ cmd.retiree ? 1 : 0 }}" data-afaire="{{ nbAFaire }}" data-apeser="{{ cmd.nbAPeser }}"
@@ -56,7 +56,7 @@
             </div>
             <ul class="mt-3 text-[15px] text-gray-700 divide-y divide-gray-100">
                 {% for l in cmd.lignes %}
-                <li><label class="pointage flex items-center gap-3 min-h-11 py-1.5 px-2 -mx-2 rounded-lg cursor-pointer hover:bg-gray-50"><input type="checkbox" class="pointer w-6 h-6 flex-shrink-0 accent-green-600" value="{{ l.id }}" {{ cmd.retiree ? 'checked disabled' }}><span class="font-semibold text-[#1c2434] whitespace-nowrap">{{ _self.quantite(l) }}</span><span>{{ l.produitNom }}{% if l.commentaire %} <span class="text-gray-500">→ {{ l.commentaire }}</span>{% endif %}</span></label></li>
+                <li><label class="pointage flex items-center gap-3 min-h-11 py-1.5 px-2 -mx-2 rounded-lg cursor-pointer hover:bg-gray-50"><input type="checkbox" class="pointer w-6 h-6 flex-shrink-0 accent-green-600" value="{{ l.id }}" {{ cmd.retiree ? 'checked disabled' }}><span class="font-semibold text-[#1c2434] whitespace-nowrap">{{ _self.quantite(l) }}</span><span class="min-w-0">{{ l.produitNom }}{% if l.commentaire %} <span class="text-gray-500">→ {{ l.commentaire }}</span>{% endif %}{% if l.aPeser and l.quantite > 0 and (l.nombreParts > 0 or l.poidsCommande > 0) %}<span class="block text-sm text-gray-500">Pesé : {{ _self.nombre(l.quantite) }} kg</span>{% endif %}</span><span class="ml-auto pl-2 whitespace-nowrap tabular-nums {{ l.aPeser and l.montantPese <= 0 ? 'text-sm text-amber-700' : 'text-gray-700' }}">{{ l.montantLabel }}</span></label></li>
                 {% endfor %}
             </ul>
             {% if cmd.commentaire %}<p class="mt-3 text-sm text-gray-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2"><i class="fas fa-comment-alt mr-1.5 text-amber-500"></i>{{ cmd.commentaire }}</p>{% endif %}
