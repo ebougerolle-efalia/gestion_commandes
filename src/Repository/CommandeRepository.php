@@ -185,7 +185,7 @@ class CommandeRepository extends ServiceEntityRepository
      * « ligne:plat » et « menu » donne le nom du menu.
      *
      * @param array{date?: string, lieu?: string} $filtres
-     * @param array<string, list<array{id: int, code: string, nom: string, unite: string, quantite: float, categorie: ?string, categorie_ordre: ?int}>> $menus
+     * @param array<string, list<array{id: int, code: string, nom: string, unite: string, quantite: float, choix: ?string, categorie: ?string, categorie_ordre: ?int}>> $menus
      */
     public function getStats(Carte $carte, array $filtres = [], array $menus = []): array
     {
@@ -203,7 +203,7 @@ class CommandeRepository extends ServiceEntityRepository
         // (poids_commande est en grammes), ou en kg pesés si le poids demandé n'est pas connu (0 part).
         // Sinon en quantité/unité. La catégorie vient du produit de la carte (même code).
         $lignes = $conn->executeQuery(
-            "SELECT lc.id as ligne_id, lc.produit_code, lc.produit_nom, lc.produit_fait, lc.plats_faits, lc.a_peser, lc.commentaire,
+            "SELECT lc.id as ligne_id, lc.produit_code, lc.produit_nom, lc.produit_fait, lc.plats_faits, lc.choix_plats, lc.a_peser, lc.commentaire,
                     CASE WHEN lc.a_peser = 1 AND lc.commande_au_poids = 1 AND lc.poids_commande > 0 THEN lc.poids_commande / 1000.0
                          WHEN lc.a_peser = 1 AND lc.commande_au_poids = 0 AND lc.nombre_parts > 0 THEN lc.nombre_parts
                          ELSE lc.quantite END as quantite,
@@ -233,7 +233,7 @@ class CommandeRepository extends ServiceEntityRepository
             $dates[$jour] = true;
             $fait = (bool) $l['produit_fait'];
             $decompte[$cle] ??= [
-                'produit_nom' => $l['produit_nom'], 'unite' => $l['unite'],
+                'produit_nom' => $l['produit_nom'], 'unite' => $l['unite'], 'aChoisir' => $l['a_choisir'],
                 'categorie' => $l['categorie'], 'categorieOrdre' => $l['categorie'] !== null ? (int) $l['categorie_ordre'] : PHP_INT_MAX,
                 'quantite' => 0.0, 'quantiteFaite' => 0.0, 'nbLignes' => 0, 'nbFaites' => 0,
                 'parDate' => [], 'parQuantite' => [], 'commandes' => [], 'parCommande' => [],
@@ -267,7 +267,7 @@ class CommandeRepository extends ServiceEntityRepository
             usort($d['commandes'], fn ($a, $b) => [(float) $b['quantite'], $a['numero']] <=> [(float) $a['quantite'], $b['numero']]);
         }
         unset($d);
-        usort($decompte, fn ($a, $b) => $b['quantite'] <=> $a['quantite']);
+        usort($decompte, fn ($a, $b) => [$a['aChoisir'], $b['quantite']] <=> [$b['aChoisir'], $a['quantite']]);
 
         // Même décompte par catégorie (ordre de la carte, « Sans catégorie » à la fin)
         $parCategorie = [];
@@ -302,7 +302,7 @@ class CommandeRepository extends ServiceEntityRepository
     {
         $detail = [];
         foreach ($lignes as $l) {
-            $plats = $l['a_peser'] ? [] : $menus[$l['produit_code']] ?? [];
+            $plats = $l['a_peser'] ? [] : ComposantRepository::detailler($menus[$l['produit_code']] ?? [], (float) $l['quantite'], json_decode($l['choix_plats'] ?? '[]', true) ?: []);
             $faits = json_decode($l['plats_faits'] ?? '[]', true) ?: [];
             foreach ($plats as $p) {
                 $detail[] = [
@@ -311,14 +311,15 @@ class CommandeRepository extends ServiceEntityRepository
                     'produit_code' => $p['code'],
                     'produit_nom' => $p['nom'],
                     'unite' => $p['unite'],
-                    'quantite' => $l['quantite'] * $p['quantite'],
+                    'quantite' => $p['quantite'],
+                    'a_choisir' => $p['a_choisir'],
                     'produit_fait' => $l['produit_fait'] || in_array($p['id'], $faits, true),
                     'categorie' => $p['categorie'],
                     'categorie_ordre' => $p['categorie_ordre'],
                 ] + $l;
             }
             if (!$plats) {
-                $detail[] = $l + ['menu' => null];
+                $detail[] = $l + ['menu' => null, 'a_choisir' => false];
             }
         }
         return $detail;

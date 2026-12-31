@@ -61,7 +61,7 @@ class CarteService
             $plats = [];
             foreach ($prodSource->getComposants() as $c) {
                 if (isset($copies[$c->getProduit()->getId()])) {
-                    $plats[] = [$copies[$c->getProduit()->getId()], $c->getQuantite()];
+                    $plats[] = [$copies[$c->getProduit()->getId()], $c->getQuantite(), $c->getChoix()];
                 }
             }
             $copies[$prodSource->getId()]->definirComposition($plats);
@@ -76,6 +76,7 @@ class CarteService
      * Crée une nouvelle carte (catégories + produits) depuis un fichier JSON :
      * {"nom": "...", "categories": [{"nom": "...", "produits": [{"nom": "...", "prix": 9.9, "unite": "pers."}]}]}
      * Un menu peut avoir une « composition » : [{"nom": "plat de la carte", "quantite": 1}] (quantite facultative).
+     * Plats au choix : le même « choix » sur chaque plat proposé, ex. {"nom": "Bûche", "choix": "Dessert au choix"}.
      * N'affecte aucune autre carte ni aucune commande.
      */
     public function importer(array $data, ?string $nomForce = null): Carte
@@ -164,7 +165,7 @@ class CarteService
                 }
             }
             foreach ($compositions as [$menu, $plats]) {
-                $menu->definirComposition(array_map(fn ($plat) => [$parNom[trim($plat['nom'])], (float) ($plat['quantite'] ?? 1)], $plats));
+                $menu->definirComposition(array_map(fn ($plat) => [$parNom[trim($plat['nom'])], (float) ($plat['quantite'] ?? 1), mb_substr(trim((string) ($plat['choix'] ?? '')), 0, 100) ?: null], $plats));
             }
             $this->em->flush();
             $this->em->refresh($carte); // Recharge les collections (compteurs)

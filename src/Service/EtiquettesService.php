@@ -44,8 +44,8 @@ class EtiquettesService
 
         return array_map(fn (array $p) => [
             'ligne' => $ligne, 'code' => $p['code'], 'nom' => $p['nom'], 'menu' => $ligne->getProduitNom(),
-            'quantite' => round($ligne->getQuantite() * $p['quantite'], 3), 'unite' => $p['unite'],
-        ], $plats);
+            'quantite' => $p['quantite'], 'unite' => $p['unite'],
+        ], array_values(array_filter($plats, fn (array $p) => !$p['a_choisir'])));   // pas d'étiquette tant que le choix n'est pas fait
     }
 
     /** @return array{produit: string, date: string, lieu: string, tri: string} */

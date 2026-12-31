@@ -99,7 +99,9 @@ class Produit
     /**
      * Remplace la composition (les plats conservés gardent leur enregistrement).
      *
-     * @param list<array{0: Produit, 1: float}> $plats [plat, quantité pour 1 menu]
+     * Un choix qui ne propose qu'un plat n'en est pas un : le plat est alors toujours compris.
+     *
+     * @param list<array{0: Produit, 1: float, 2?: ?string}> $plats [plat, quantité pour 1 menu, nom du choix]
      */
     public function definirComposition(array $plats): self
     {
@@ -107,11 +109,14 @@ class Produit
         foreach ($this->composants as $c) {
             $existants[$c->getProduit()->getCode()] = $c;
         }
+        $parChoix = array_count_values(array_filter(array_map(fn ($p) => $p[2] ?? null, $plats)));
         $gardes = [];
-        foreach ($plats as $ordre => [$plat, $quantite]) {
+        foreach ($plats as $ordre => $p) {
+            [$plat, $quantite] = $p;
+            $choix = $p[2] ?? null;
             $code = $plat->getCode();
             $composant = $gardes[$code] = $existants[$code] ?? (new Composant())->setMenu($this)->setProduit($plat);
-            $composant->setQuantite($quantite)->setOrdre($ordre);
+            $composant->setQuantite($quantite)->setOrdre($ordre)->setChoix($choix && $parChoix[$choix] > 1 ? $choix : null);
             if (!$this->composants->contains($composant)) {
                 $this->composants->add($composant);
             }

@@ -31,6 +31,10 @@ class Composant
     #[ORM\Column(type: 'float', options: ['default' => 1])]
     private float $quantite = 1;
 
+    /** Plat au choix : nom du choix (« Dessert au choix »), commun aux plats proposés. Null = toujours compris */
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $choix = null;
+
     #[ORM\Column(options: ['default' => 0])]
     private int $ordre = 0;
 
@@ -41,6 +45,8 @@ class Composant
     public function setProduit(Produit $v): self { $this->produit = $v; return $this; }
     public function getQuantite(): float { return $this->quantite; }
     public function setQuantite(float $v): self { $this->quantite = $v; return $this; }
+    public function getChoix(): ?string { return $this->choix; }
+    public function setChoix(?string $v): self { $this->choix = $v; return $this; }
     public function getOrdre(): int { return $this->ordre; }
     public function setOrdre(int $v): self { $this->ordre = $v; return $this; }
 }

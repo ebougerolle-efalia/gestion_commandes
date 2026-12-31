@@ -62,7 +62,7 @@ class TableauDeBord
                     [$q, $unite] = $l->getQuantiteProduction();
                     $plats = $this->composants->pourLigne($l);
                     $restants = $plats
-                        ? array_map(fn ($p) => [$p['nom'], $q * $p['quantite'], $p['unite']], array_filter($plats, fn ($p) => !$l->isPlatFait($p['id'])))
+                        ? array_map(fn ($p) => [$p['nom'], $p['quantite'], $p['unite']], array_filter($plats, fn ($p) => !$l->isPlatFait($p['id'])))
                         : [[$l->getProduitNom(), $q, $unite]];
                     foreach ($restants as [$nom, $qte, $u]) {
                         $cle = $nom . '|' . $u;

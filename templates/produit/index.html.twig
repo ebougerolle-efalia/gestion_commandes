@@ -8,7 +8,7 @@
 <fieldset class="composition rounded-lg border border-gray-200 p-3">
     <legend class="px-1 text-sm font-medium text-gray-600">Menu : plats compris</legend>
     <input type="hidden" name="avec_composition" value="1">
-    <p class="compo-aide text-xs text-gray-500 mb-2">Pour un menu, ajoutez ses plats : la production comptera chaque plat. Laissez vide pour un produit simple.</p>
+    <p class="compo-aide text-xs text-gray-500 mb-2">Pour un menu, ajoutez ses plats : la production comptera chaque plat (« au choix » : le client choisit). Laissez vide pour un produit simple.</p>
     <ul class="compo-plats space-y-1.5"></ul>
     <select class="compo-ajout mt-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-blue-400 bg-white" aria-label="Ajouter un plat au menu"></select>
 </fieldset>
@@ -53,7 +53,7 @@
             <tbody class="divide-y divide-gray-50">
                 {% for p in produits %}
                 <tr class="produit-row hover:bg-gray-50/50 transition-colors {{ not p.actif ? 'opacity-50' }}" data-search="{{ p.nom|lower }} {{ p.categorie ? p.categorie.nom|lower : '' }}">
-                    <td class="py-3 px-5 font-medium text-gray-700">{{ p.nom }}{% if menus[p.code] is defined %}<span class="block text-xs font-normal text-gray-500 mt-0.5"><i class="fas fa-utensils text-[10px] mr-1"></i>{{ menus[p.code]|map(m => m.nom)|join(' · ') }}</span>{% endif %}</td>
+                    <td class="py-3 px-5 font-medium text-gray-700">{{ p.nom }}{% if menus[p.code] is defined %}<span class="block text-xs font-normal text-gray-500 mt-0.5"><i class="fas fa-utensils text-[10px] mr-1"></i>{% for m in menus[p.code] %}{% if not loop.first %}{{ m.choix and m.choix == menus[p.code][loop.index0 - 1].choix ? ' ou ' : ' · ' }}{% endif %}{{ m.nom }}{% endfor %}</span>{% endif %}</td>
                     <td class="py-3 px-3 text-gray-500">{{ p.categorie ? p.categorie.nom : '—' }}</td>
                     <td class="py-3 px-3 text-right font-semibold text-gray-700">{{ p.prix|number_format(2, ',', ' ') }} €</td>
                     <td class="py-3 px-3 text-center text-gray-500">{{ p.unite }}</td>
@@ -133,7 +133,7 @@ function editProduit(id, nom, prix, unite, aPeser, commandeAuPoids, actif, catId
 }
 
 // ===== COMPOSITION DES MENUS =====
-{% set plats = [] %}{% for p in produits %}{% set plats = plats|merge([{id: p.id, nom: p.nom, unite: p.aPeser ? 'parts' : p.unite, actif: p.actif, categorie: p.categorie ? p.categorie.nom : 'Sans catégorie', plats: (menus[p.code] ?? [])|map(m => {id: m.id, quantite: m.quantite})}]) %}{% endfor %}
+{% set plats = [] %}{% for p in produits %}{% set plats = plats|merge([{id: p.id, nom: p.nom, unite: p.aPeser ? 'parts' : p.unite, actif: p.actif, categorie: p.categorie ? p.categorie.nom : 'Sans catégorie', plats: (menus[p.code] ?? [])|map(m => {id: m.id, quantite: m.quantite, choix: m.choix})}]) %}{% endfor %}
 const PLATS = {{ plats|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_UNESCAPED_UNICODE'))|raw }};
 const platParId = new Map(PLATS.map(p => [p.id, p]));
 const dansUnMenu = id => PLATS.filter(p => p.plats.some(x => x.id === id));
@@ -144,40 +144,89 @@ function initComposition(modal, id) {
     const zone = modal.querySelector('.composition'), liste = zone.querySelector('.compo-plats'), ajout = zone.querySelector('.compo-ajout');
     const aPeser = modal.querySelector('[name=a_peser]');
     const menus = id ? dansUnMenu(id) : [];
-    let choisis = id ? platParId.get(id).plats.map(x => ({ ...x })) : [];
+    // groupe : objet commun aux plats d'un même choix (« Dessert au choix »), null si le plat est toujours compris
+    const noms = new Map();
+    let choisis = id ? platParId.get(id).plats.map(x => {
+        if (x.choix && !noms.has(x.choix)) noms.set(x.choix, { nom: x.choix });
+        return { id: x.id, quantite: x.quantite, groupe: x.choix ? noms.get(x.choix) : null };
+    }) : [];
 
     const aide = zone.querySelector('.compo-aide');
     aide.textContent = menus.length ? `Fait partie de : ${menus.map(m => m.nom).join(', ')}.`
-        : 'Pour un menu, ajoutez ses plats : la production comptera chaque plat. Laissez vide pour un produit simple.';
+        : 'Pour un menu, ajoutez ses plats : la production comptera chaque plat (« au choix » : le client choisit). Laissez vide pour un produit simple.';
     ajout.hidden = menus.length > 0;
 
-    function dessiner() {
-        liste.replaceChildren(...choisis.map(x => {
-            const p = platParId.get(x.id), li = document.createElement('li');
-            li.className = 'flex items-center gap-2 text-sm text-gray-700';
-            const nom = Object.assign(document.createElement('span'), { className: 'flex-1 min-w-0', textContent: p.nom });
-            const qte = Object.assign(document.createElement('input'), { type: 'number', name: `composants[${p.id}]`, value: x.quantite, min: '0.001', step: 'any', required: true,
-                className: 'w-16 rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-right outline-none focus:border-blue-400' });
-            qte.setAttribute('aria-label', `Quantité de ${p.nom} pour 1 menu`);
-            qte.addEventListener('input', () => { x.quantite = qte.value; });
-            const unite = Object.assign(document.createElement('span'), { className: 'w-10 text-xs text-gray-500', textContent: p.unite });
-            const oter = Object.assign(document.createElement('button'), { type: 'button', innerHTML: '<i class="fas fa-times text-xs"></i>',
-                className: 'w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50' });
-            oter.setAttribute('aria-label', `Retirer ${p.nom} du menu`);
-            oter.addEventListener('click', () => { choisis = choisis.filter(y => y !== x); dessiner(); });
-            li.append(nom, qte, unite, oter);
-            return li;
-        }));
-        // Plats possibles : produits simples de la carte, pas déjà choisis
-        ajout.replaceChildren(new Option('+ Ajouter un plat…', ''));
+    // Plat déjà au menu → « au choix » : avec le choix de la même catégorie s'il existe
+    function mettreAuChoix(x) {
+        const categorie = y => platParId.get(y.id).categorie, c = categorie(x);
+        x.groupe = choisis.find(y => y.groupe && categorie(y) === c)?.groupe
+            ?? { nom: (c === 'Sans catégorie' ? 'Plat' : c.replace(/(\p{L}{3,})s(?=\s|$)/gu, '$1')) + ' au choix' };
+        dessiner();
+    }
+    // Plats possibles : produits simples de la carte, pas déjà choisis
+    function remplir(select, titre) {
+        select.replaceChildren(new Option(titre, ''));
         const groupes = new Map();
         PLATS.filter(p => p.id !== id && !p.plats.length && !choisis.some(x => x.id === p.id)).forEach(p => {
             if (!groupes.has(p.categorie)) groupes.set(p.categorie, Object.assign(document.createElement('optgroup'), { label: p.categorie }));
             groupes.get(p.categorie).append(new Option(p.nom + (p.actif ? '' : ' (inactif)'), p.id));
         });
-        ajout.append(...groupes.values());
+        select.append(...groupes.values());
     }
-    ajout.onchange = () => { if (ajout.value) { choisis.push({ id: Number(ajout.value), quantite: 1 }); dessiner(); } };
+    function dessinerGroupe(g) {
+        const plats = choisis.filter(x => x.groupe === g), li = document.createElement('li');
+        li.className = 'compo-choix rounded-lg bg-blue-50/60 border border-blue-100 p-2 space-y-1.5';
+        const nom = Object.assign(document.createElement('input'), { type: 'text', value: g.nom, maxLength: 100, required: true,
+            className: 'w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm font-medium bg-white outline-none focus:border-blue-400' });
+        nom.setAttribute('aria-label', 'Nom du choix');
+        nom.addEventListener('input', () => { g.nom = nom.value; li.querySelectorAll('.compo-nom-choix').forEach(c => { c.value = g.nom; }); });
+        const ul = Object.assign(document.createElement('ul'), { className: 'space-y-1.5' });
+        ul.append(...plats.map(dessinerPlat));
+        const autre = Object.assign(document.createElement('select'), { className: 'w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-blue-400 bg-white' });
+        autre.setAttribute('aria-label', `Ajouter un plat à « ${g.nom} »`);
+        remplir(autre, plats.length < 2 ? 'ou… (ajoutez un autre plat)' : 'ou…');
+        autre.addEventListener('change', () => {
+            if (!autre.value) return;
+            choisis.splice(choisis.indexOf(plats[plats.length - 1]) + 1, 0, { id: Number(autre.value), quantite: 1, groupe: g });
+            dessiner();
+        });
+        li.append(nom, ul, autre);
+        return li;
+    }
+    function dessiner() {
+        // Chaque choix est affiché à la place de son premier plat
+        const vus = new Set();
+        liste.replaceChildren(...choisis.flatMap(x => {
+            if (!x.groupe) return [dessinerPlat(x)];
+            if (vus.has(x.groupe)) return [];
+            vus.add(x.groupe);
+            return [dessinerGroupe(x.groupe)];
+        }));
+        remplir(ajout, '+ Ajouter un plat…');
+    }
+    function dessinerPlat(x) {
+        const p = platParId.get(x.id), li = document.createElement('li');
+        li.className = 'flex items-center gap-2 text-sm text-gray-700';
+        const nom = Object.assign(document.createElement('span'), { className: 'flex-1 min-w-0', textContent: p.nom });
+        const qte = Object.assign(document.createElement('input'), { type: 'number', name: `composants[${p.id}]`, value: x.quantite, min: '0.001', step: 'any', required: true,
+            className: 'w-16 rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-right outline-none focus:border-blue-400' });
+        qte.setAttribute('aria-label', `Quantité de ${p.nom} pour 1 menu`);
+        qte.addEventListener('input', () => { x.quantite = qte.value; });
+        const unite = Object.assign(document.createElement('span'), { className: 'w-10 text-xs text-gray-500', textContent: p.unite });
+        const oter = Object.assign(document.createElement('button'), { type: 'button', innerHTML: '<i class="fas fa-times text-xs"></i>',
+            className: 'w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50' });
+        oter.setAttribute('aria-label', `Retirer ${p.nom} du menu`);
+        oter.addEventListener('click', () => { choisis = choisis.filter(y => y !== x); dessiner(); });
+        const choix = Object.assign(document.createElement('button'), { type: 'button', textContent: 'au choix', title: x.groupe ? 'Plat toujours compris dans le menu' : 'Le client choisit entre ce plat et un autre',
+            className: 'min-h-8 px-2 rounded-lg border text-xs whitespace-nowrap ' + (x.groupe ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-200 text-gray-500 hover:text-blue-600') });
+        choix.setAttribute('aria-pressed', x.groupe ? 'true' : 'false');
+        choix.setAttribute('aria-label', `${p.nom} : au choix`);
+        choix.addEventListener('click', () => { if (x.groupe) { x.groupe = null; dessiner(); } else mettreAuChoix(x); });
+        li.append(nom, choix, qte, unite, oter);
+        if (x.groupe) li.append(Object.assign(document.createElement('input'), { type: 'hidden', name: `choix[${p.id}]`, value: x.groupe.nom, className: 'compo-nom-choix' }));
+        return li;
+    }
+    ajout.onchange = () => { if (ajout.value) { choisis.push({ id: Number(ajout.value), quantite: 1, groupe: null }); dessiner(); } };
     // Un produit à peser ne peut pas être un menu
     const majPeser = () => { zone.hidden = aPeser.checked; zone.disabled = aPeser.checked; };
     aPeser.onchange = majPeser;

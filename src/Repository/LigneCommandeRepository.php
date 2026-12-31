@@ -41,7 +41,7 @@ class LigneCommandeRepository extends ServiceEntityRepository
         }
 
         return $this->getEntityManager()->getConnection()->transactional(function ($conn) use ($demandes, $fait, $boutiques) {
-            $sql = 'SELECT lc.id, lc.produit_code, lc.produit_fait, lc.plats_faits, c.carte_id
+            $sql = 'SELECT lc.id, lc.produit_code, lc.produit_fait, lc.plats_faits, lc.choix_plats, lc.quantite, c.carte_id
                     FROM lignes_commande lc JOIN commandes c ON c.id = lc.commande_id WHERE lc.id IN (?)';
             $params = [array_keys($demandes)];
             $types = [ArrayParameterType::INTEGER];
@@ -60,7 +60,7 @@ class LigneCommandeRepository extends ServiceEntityRepository
                     }
                     continue;
                 }
-                $plats = array_column($this->composants->parCode((int) $l['carte_id'])[$l['produit_code']] ?? [], 'id');
+                $plats = $this->plats($this->composants->parCode((int) $l['carte_id'])[$l['produit_code']] ?? [], $l);
                 $faits = $l['produit_fait'] ? $plats : array_values(array_intersect($plats, json_decode($l['plats_faits'] ?? '[]', true) ?: []));
                 $demandesPlats = array_intersect(array_unique($demandes[$id]), $plats);
                 $changes = $fait ? array_diff($demandesPlats, $faits) : array_intersect($demandesPlats, $faits);
@@ -86,21 +86,26 @@ class LigneCommandeRepository extends ServiceEntityRepository
         );
     }
 
-    /**
-     * Après un changement de composition : les menus commencés dont tous les plats restants sont faits passent à « Fait ».
-     *
-     * @param int[] $plats plats du menu (vide = ce n'est plus un menu)
-     */
-    public function resynchroniserMenu(string $menuCode, int $carteId, array $plats): void
+    /** Après un changement de composition : les menus commencés dont tous les plats restants sont faits passent à « Fait » */
+    public function resynchroniserMenu(string $menuCode, int $carteId): void
     {
+        $this->composants->oublier();
+        $composition = $this->composants->parCode($carteId)[$menuCode] ?? [];
         foreach ($this->getEntityManager()->getConnection()->executeQuery(
-            'SELECT id, plats_faits FROM lignes_commande WHERE produit_code = ? AND plats_faits IS NOT NULL
+            'SELECT id, quantite, plats_faits, choix_plats FROM lignes_commande WHERE produit_code = ? AND plats_faits IS NOT NULL
              AND commande_id IN (SELECT id FROM commandes WHERE carte_id = ?)',
             [$menuCode, $carteId]
         )->fetchAllAssociative() as $l) {
+            $plats = $this->plats($composition, $l);
             $faits = array_intersect($plats, json_decode($l['plats_faits'], true) ?: []);
             $this->enregistrerEtat((int) $l['id'], $plats && !array_diff($plats, $faits), $faits);
         }
+    }
+
+    /** @return int[] identifiants des plats d'une ligne (négatifs : choix pas encore fait) */
+    private function plats(array $composition, array $ligne): array
+    {
+        return array_column(ComposantRepository::detailler($composition, (float) $ligne['quantite'], json_decode($ligne['choix_plats'] ?? '[]', true) ?: []), 'id');
     }
 
     /**
