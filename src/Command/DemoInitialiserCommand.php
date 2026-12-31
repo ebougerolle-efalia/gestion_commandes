@@ -145,10 +145,24 @@ class DemoInitialiserCommand extends Command
                 foreach ($choisis as $k) {
                     $p = $produits[$k];
                     $q = $p->getUnite() === 'pièce' && $p->getPrix() < 3 ? mt_rand(2, 6) * 6 : mt_rand(1, 8);
+                    // Menu avec des plats au choix : réparti au hasard, parfois pas encore choisi
+                    $options = [];
+                    foreach ($p->getComposants() as $c) {
+                        if ($c->getChoix() !== null) {
+                            $options[$c->getChoix()][] = $c->getProduit()->getId();
+                        }
+                    }
+                    $choix = [];
+                    foreach ($options as $plats) {
+                        for ($n = mt_rand(0, 4) === 0 ? 0 : $q; $n > 0; $n--) {
+                            $plat = $plats[array_rand($plats)];
+                            $choix[$plat] = ($choix[$plat] ?? 0) + 1;
+                        }
+                    }
                     $cmd->addLigne((new LigneCommande())
                         ->setProduitCode($p->getCode())->setProduitNom($p->getNom())
-                        ->setPrixUnitaire($p->getPrix())->setUnite($p->getUnite())->setQuantite($q)
-                        ->setProduitFait(mt_rand(0, 3) === 0));
+                        ->setPrixUnitaire($p->getPrix())->setUnite($p->getUnite())->setQuantite($q)->setChoixPlats($choix)
+                        ->setProduitFait(mt_rand(0, 3) === 0 && array_sum($choix) === $q * count($options)));
                 }
                 $cmd->recalculerTotal();
                 $cmd->setAcompte(mt_rand(0, 2) === 0 ? round($cmd->getTotal() * 0.3) : 0);

@@ -41,7 +41,7 @@
     <div class="divide-y divide-gray-100">
         {% for item in cat.produits %}
         {% set id = 'lignes-' ~ loop.parent.loop.index ~ '-' ~ loop.index %}
-        <div class="produit" data-nom="{{ item.produit_nom }}" data-unite="{{ item.unite }}">
+        <div class="produit" data-nom="{{ item.produit_nom }}" data-unite="{{ item.unite }}"{{ item.aChoisir ? ' data-a-choisir' }}>
             <div class="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 sm:px-5 py-3">
                 <button type="button" class="deplier flex items-center gap-3 flex-1 min-w-0 basis-full sm:basis-auto text-left min-h-11" aria-expanded="false" aria-controls="{{ id }}" title="Voir les commandes">
                     <i class="fas fa-chevron-right chevron text-gray-400 text-xs"></i>
@@ -52,6 +52,7 @@
                 </button>
                 <span class="flex-1 sm:flex-none sm:w-40 sm:text-right"><strong class="text-lg text-[#1c2434] tabular-nums">{{ item.quantite == 0 and item.unite == 'kg' ? '—' : _self.nombre(item.quantite) }}</strong> <span class="text-sm text-gray-500">{{ item.unite }}</span><span class="etat block text-xs"></span></span>
                 <span class="sm:w-52 flex justify-end">
+                    {% if item.aChoisir %}<span class="badge badge-alerte text-sm" title="Le client n'a pas encore choisi : à compléter dans la commande">À choisir</span>{% endif %}
                     <button type="button" class="tout btn btn-tout min-h-11"><i class="fas fa-check"></i> <span class="tout-texte"></span></button>
                     <span class="termine badge badge-succes text-sm"><i class="fas fa-check text-[10px]"></i> Tout fait</span>
                 </span>
@@ -90,8 +91,11 @@ function majProduit(p) {
         b.setAttribute('aria-pressed', fait ? 'true' : 'false');
     });
     const fini = !restantes.length, commence = restantes.length < lignes.length;
-    p.querySelector('.termine').hidden = !fini;
-    p.querySelector('.tout').hidden = fini;
+    // Choix du client pas encore fait : rien à marquer
+    const aChoisir = 'aChoisir' in p.dataset;
+    lignes.forEach(l => { l.querySelector('.ligne-fait').hidden = aChoisir; });
+    p.querySelector('.termine').hidden = !fini || aChoisir;
+    p.querySelector('.tout').hidden = fini || aChoisir;
     p.querySelector('.tout-texte').textContent = commence ? `Marquer le reste fait (${restantes.length})` : `Tout marquer fait (${lignes.length})`;
     const etat = p.querySelector('.etat'), reste = restantes.reduce((t, l) => t + Number(l.dataset.quantite), 0);
     etat.textContent = !fini && commence ? (reste > 0 ? `reste ${nb(reste)}` : `reste ${restantes.length} commande${restantes.length > 1 ? 's' : ''}`) : '';
@@ -104,9 +108,10 @@ function afficher() {
         p.hidden = !mots.every(m => sansAccents(p.dataset.nom).includes(m)) || (sansTermines && !aFaire(p).length);
     });
     document.querySelectorAll('.categorie').forEach(c => { c.hidden = ![...c.querySelectorAll('.produit')].some(p => !p.hidden); });
-    const termines = produits.filter(p => !aFaire(p).length).length;
+    const aProduire = produits.filter(p => !('aChoisir' in p.dataset));
+    const termines = aProduire.filter(p => !aFaire(p).length).length;
     document.getElementById('nbTermines').textContent = termines;
-    document.getElementById('surTermines').textContent = `/ ${produits.length} produit${produits.length > 1 ? 's' : ''} terminé${produits.length > 1 ? 's' : ''}`;
+    document.getElementById('surTermines').textContent = `/ ${aProduire.length} produit${aProduire.length > 1 ? 's' : ''} terminé${aProduire.length > 1 ? 's' : ''}`;
     const vide = document.getElementById('vide');
     vide.hidden = produits.some(p => !p.hidden);
     vide.textContent = !produits.length ? 'Aucun produit à fabriquer pour ces filtres.' : mots.length ? 'Aucun produit ne correspond.' : 'Tout est fait.';

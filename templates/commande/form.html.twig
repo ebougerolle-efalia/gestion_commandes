@@ -177,6 +177,19 @@ const qteConfirmee = (q, nom, unite) => q <= SEUIL_QTE || confirm(`${nb(q)} ${un
 // Poids demandé en grammes : confirmer s'il est inhabituel (ex. des kg ou des parts saisis à la place)
 const poidsConfirme = (g, nom) => g === 0 || (g >= 50 && g <= 5000) || confirm(`${nb(g)} g de « ${nom} » : c'est bien le bon poids ?`);
 const PAS_GRAMMES = 50;
+// Menus avec des plats au choix : [{nom: 'Dessert au choix', plats: [{id, nom}]}] par code de menu
+const CHOIX_MENUS = {{ choixMenus|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_FORCE_OBJECT') b-or constant('JSON_UNESCAPED_UNICODE'))|raw }};
+const choixDe = l => l.aPeser ? [] : Object.values(CHOIX_MENUS[l.produitCode] || {}).map(g => ({ nom: g.nom, plats: Object.values(g.plats) }));
+const nbChoisi = (l, p) => l.choixPlats?.[p.id] || 0;
+const arrondi = v => Math.round(v * 1000) / 1000;
+const resteAChoisir = (l, g) => arrondi(l.quantite - g.plats.reduce((t, p) => t + nbChoisi(l, p), 0));   // < 0 : trop de plats
+
+const recapChoix = l => choixDe(l).map(g => {
+    const reste = resteAChoisir(l, g), faits = g.plats.filter(p => nbChoisi(l, p) > 0).map(p => `${l.quantite === 1 ? '' : nb(nbChoisi(l, p)) + ' × '}${esc(p.nom)}`);
+    if (reste > 0) faits.push(`<span class="text-amber-700">${esc(g.nom)} : ${nb(reste)} à choisir</span>`);
+    if (reste < 0) faits.push(`<span class="text-red-600">${esc(g.nom)} : ${nb(-reste)} de trop</span>`);
+    return `<span class="block text-xs text-gray-500">${faits.join(' · ')}</span>`;
+}).join('');
 
 {% if commande %}
 lignes = [
@@ -194,7 +207,8 @@ lignes = [
         unite: {{ l.unite|json_encode|raw }},
         aPeser: {{ l.aPeser ? 'true' : 'false' }},
         montantPese: {{ l.montantPese }},
-        commentaire: {{ (l.commentaire ?? '')|json_encode|raw }}
+        commentaire: {{ (l.commentaire ?? '')|json_encode|raw }},
+        choixPlats: {{ l.choixPlats|json_encode(constant('JSON_FORCE_OBJECT'))|raw }}
     },
     {% endfor %}
 ];
@@ -574,8 +588,10 @@ function renderLignes() {
         }
 
         tbody.appendChild(tr);
+        const choix = rangeeChoix(i);
+        if (choix) { tr.style.borderBottomWidth = '0'; tbody.appendChild(choix); }
         const note = rangeeNote(i);
-        if (note) { tr.style.borderBottomWidth = '0'; tbody.appendChild(note); }   // la note fait partie de la même ligne
+        if (note) { if (choix) choix.style.borderBottomWidth = '0'; tr.style.borderBottomWidth = '0'; tbody.appendChild(note); }   // la note fait partie de la même ligne
     });
 
     if (!lignes.length) {
@@ -618,6 +634,50 @@ function rangeeNote(i) {
                oninput="noteLigne(${i}, this.value)"></div></td>`;
     return tr;
 }
+// Menu avec des plats au choix : répartition sous la ligne (ex. 14 menus : 8 caramel, 6 tropiques)
+function rangeeChoix(i) {
+    const l = lignes[i], groupes = choixDe(l);
+    if (!groupes.length) return null;
+    const tr = document.createElement('tr');
+    tr.className = 'rangee-choix';
+    tr.innerHTML = `<td colspan="5" class="pt-0 pb-3 px-3 sm:px-5"><div class="space-y-3">${groupes.map((g, k) => {
+        const reste = resteAChoisir(l, g);
+        const etat = reste === 0 ? '<span class="text-green-700"><i class="fas fa-check text-[10px]"></i> complet</span>'
+            : reste > 0 ? `<span class="text-amber-700">${nb(reste)} à choisir</span>` : `<span class="text-red-600">${nb(-reste)} de trop</span>`;
+        return `<div class="groupe-choix rounded-lg bg-gray-50 px-3 py-2" role="group" aria-label="${esc(g.nom)}">
+            <div class="flex flex-wrap items-center gap-x-3 text-[13px] mb-1"><span class="font-medium text-gray-700">${esc(g.nom)}</span><span class="etat-choix text-xs font-medium">${etat}</span></div>
+            ${l.quantite === 1 ? `<div class="flex flex-wrap gap-2">${g.plats.map(p => `<button type="button" onclick="choisirPlat(${i}, ${k}, ${p.id})" aria-pressed="${nbChoisi(l, p) > 0}" class="min-h-10 px-3 py-1.5 rounded-lg border text-[13px] text-left ${nbChoisi(l, p) > 0 ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-blue-50'}">${esc(p.nom)}</button>`).join('')}</div>`
+            : g.plats.map(p => { const n = nbChoisi(l, p); return `<div class="flex items-center gap-2 py-1">
+                <button type="button" onclick="repartir(${i}, ${p.id}, ${n - 1})" ${n <= 0 ? 'disabled' : ''} aria-label="Un de moins : ${esc(p.nom)}" class="w-10 h-10 flex-shrink-0 rounded-lg border border-gray-200 bg-white text-gray-600 disabled:opacity-30"><i class="fas fa-minus text-[11px]"></i></button>
+                <input type="number" inputmode="decimal" min="0" step="any" value="${n || ''}" placeholder="0" aria-label="Nombre de ${esc(p.nom)}" onchange="repartir(${i}, ${p.id}, this.value)" class="w-12 h-10 flex-shrink-0 text-center rounded-lg border border-gray-200 bg-white text-sm outline-none focus:border-blue-400">
+                <button type="button" onclick="repartir(${i}, ${p.id}, ${n + 1})" ${reste <= 0 ? 'disabled' : ''} aria-label="Un de plus : ${esc(p.nom)}" class="w-10 h-10 flex-shrink-0 rounded-lg border border-gray-200 bg-white text-gray-600 disabled:opacity-30"><i class="fas fa-plus text-[11px]"></i></button>
+                <span class="flex-1 min-w-0 text-[13px] text-gray-700">${esc(p.nom)}</span>
+                ${reste > 0 ? `<button type="button" onclick="repartir(${i}, ${p.id}, ${arrondi(n + reste)})" class="min-h-10 px-2 text-xs font-medium text-blue-600 whitespace-nowrap" aria-label="Mettre ${nb(reste)} de plus en ${esc(p.nom)}">+ ${nb(reste)}</button>` : ''}
+            </div>`; }).join('')}
+        </div>`;
+    }).join('')}</div></td>`;
+    return tr;
+}
+function repartir(i, plat, v) {
+    const l = lignes[i], n = Math.max(0, arrondi(parseFloat(v) || 0));
+    l.choixPlats = { ...l.choixPlats };
+    if (n > 0) l.choixPlats[plat] = n; else delete l.choixPlats[plat];
+    renderLignes();
+}
+// Un seul menu : un appui choisit le plat (à la place de l'autre), un second appui l'enlève
+function choisirPlat(i, k, plat) {
+    const l = lignes[i], dejaChoisi = l.choixPlats?.[plat] > 0;
+    l.choixPlats = { ...l.choixPlats };
+    choixDe(l)[k].plats.forEach(p => delete l.choixPlats[p.id]);
+    if (!dejaChoisi) l.choixPlats[plat] = 1;
+    renderLignes();
+}
+// Nouvelle quantité : si tous les menus avaient le même plat, il suit
+function changerQuantite(l, q) {
+    const uniques = choixDe(l).flatMap(g => g.plats.filter(p => nbChoisi(l, p) === l.quantite));
+    l.quantite = q;
+    if (uniques.length) l.choixPlats = { ...l.choixPlats, ...Object.fromEntries(uniques.map(p => [p.id, q])) };
+}
 const focusNote = i => document.querySelector(`#lignesBody .note-ligne[data-i="${i}"]`)?.focus();
 function ouvrirNote(i) {
     lignes[i][NOTE_OUVERTE] = true;
@@ -638,7 +698,17 @@ function separer(i) {
     const { id, quantiteInitiale, ...copie } = l;
     const nouvelle = { ...copie, commentaire: '', [NOTE_OUVERTE]: true };
     if (l.aPeser) { l.nombreParts -= 1; nouvelle.nombreParts = 1; }
-    else { l.quantite -= 1; nouvelle.quantite = 1; }
+    else {
+        // Plats au choix : le menu séparé emporte le plat le plus demandé, sauf s'il en reste un à choisir
+        l.choixPlats = { ...l.choixPlats };
+        nouvelle.choixPlats = {};
+        choixDe(l).filter(g => resteAChoisir(l, g) < 1).forEach(g => {
+            const p = g.plats.reduce((a, b) => nbChoisi(l, b) > nbChoisi(l, a) ? b : a), n = nbChoisi(l, p);
+            if (n > 1) l.choixPlats[p.id] = arrondi(n - 1); else delete l.choixPlats[p.id];
+            nouvelle.choixPlats[p.id] = 1;
+        });
+        l.quantite -= 1; nouvelle.quantite = 1;
+    }
     lignes.splice(i + 1, 0, nouvelle);
     renderLignes();
     focusNote(i + 1);
@@ -663,7 +733,7 @@ function pas(i, sens, champ) {
 function updateQte(i, v) {
     const q = parseFloat(v);
     if (q <= 0) lignes.splice(i, 1);
-    else if (qteConfirmee(q, lignes[i].produitNom, lignes[i].unite)) lignes[i].quantite = q;
+    else if (qteConfirmee(q, lignes[i].produitNom, lignes[i].unite)) changerQuantite(lignes[i], q);
     renderLignes();
 }
 
@@ -717,7 +787,7 @@ function updateRecap(total) {
             }
         } else {
             const m = Math.round(l.quantite * l.prixUnitaire * 100) / 100;
-            html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${nb(l.quantite)} × ${esc(l.produitNom)}${noteRecap(l)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(m)}</span></div>`;
+            html += `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-600">${nb(l.quantite)} × ${esc(l.produitNom)}${recapChoix(l)}${noteRecap(l)}</span><span class="font-medium text-gray-800 whitespace-nowrap">${eur(m)}</span></div>`;
         }
     });
     html += '</div>';
@@ -767,6 +837,18 @@ window.addEventListener('beforeunload', e => {
 
 document.getElementById('commandeForm').addEventListener('submit', function(e) {
     if (!lignes.length) { e.preventDefault(); alert('Ajoutez au moins un produit.'); return; }
+    // Plats au choix : trop de plats = erreur de saisie ; pas assez = le client choisira plus tard
+    const ecarts = lignes.flatMap(l => choixDe(l).map(g => ({ reste: resteAChoisir(l, g), texte: `${l.produitNom}\n→ ${g.nom} : ` })));
+    const trop = ecarts.filter(x => x.reste < 0), manque = ecarts.filter(x => x.reste > 0);
+    if (trop.length) {
+        e.preventDefault();
+        alert('Il y a plus de plats choisis que de menus :\n\n' + trop.map(x => `${x.texte}${nb(-x.reste)} de trop`).join('\n'));
+        return;
+    }
+    if (manque.length && !confirm('Choix à compléter :\n\n' + manque.map(x => `${x.texte}${nb(x.reste)} à choisir`).join('\n') + '\n\nEnregistrer quand même ?')) {
+        e.preventDefault();
+        return;
+    }
     enregistrement = true;
 });
 

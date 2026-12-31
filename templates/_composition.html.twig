@@ -1,3 +1,4 @@
-{# Plats compris dans une ligne « menu » (rien pour un autre produit). Paramètre : ligne, classe ou style #}
+{# Plats compris dans une ligne « menu » (rien pour un autre produit) ; quantités pour 1 menu, sauf plats au choix : nombre
+   demandé par le client. Paramètre : ligne, classe ou style #}
 {% set plats = composition_menus.pourLigne(ligne) %}
-{%- if plats %}<span class="{{ classe ?? '' }}" style="display:block;{{ style ?? '' }}">{% for p in plats %}{{ p.quantite != 1 ? (p.quantite|round(3)|replace({'.': ','}) ~ (p.unite == 'pièce' ? ' × ' : ' ' ~ p.unite ~ ' ')) }}{{ p.nom }}{{ not loop.last ? ' · ' }}{% endfor %}</span>{% endif -%}
+{%- if plats %}<span class="{{ classe ?? '' }}" style="display:block;{{ style ?? '' }}">{% for p in plats %}{% set q = p.par_menu ?? p.quantite %}{% if p.a_choisir %}<strong style="color:#b45309; font-weight:600;">{% endif %}{{ q != 1 or (p.par_menu is null and ligne.quantite != 1) ? (q|round(3)|replace({'.': ','}) ~ (p.unite == 'pièce' ? ' × ' : ' ' ~ p.unite ~ ' ')) }}{{ p.nom }}{% if p.a_choisir %}</strong>{% endif %}{{ not loop.last ? ' · ' }}{% endfor %}</span>{% endif -%}

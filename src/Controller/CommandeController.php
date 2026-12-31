@@ -9,6 +9,7 @@ use App\Entity\LigneCommande;
 use App\Repository\CarteRepository;
 use App\Repository\ClientRepository;
 use App\Repository\CommandeRepository;
+use App\Repository\ComposantRepository;
 use App\Repository\LieuRetraitRepository;
 use App\Repository\ProduitRepository;
 use App\Service\BoutiqueCourante;
@@ -26,8 +27,10 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class CommandeController extends AbstractController
 {
-    public function __construct(private readonly BoutiqueCourante $boutiques)
-    {
+    public function __construct(
+        private readonly BoutiqueCourante $boutiques,
+        private readonly ComposantRepository $composants,
+    ) {
     }
 
     /** Commande introuvable, ou d'une boutique à laquelle l'utilisateur n'a pas accès : 404 */
@@ -105,6 +108,7 @@ class CommandeController extends AbstractController
             'prochainNumero' => $cmdRepo->getProchainNumero($carte),
             'lieuxRetrait' => $lieuRepo->findActifs(),
             'catalogue' => $produitRepo->catalogue($carte),
+            'choixMenus' => $this->composants->choixParCode($carte->getId()),
             'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
             'clients' => $clientRepo->listeAvecCommandes(),
             // « Nouvelle commande » depuis la fiche d'un client
@@ -145,6 +149,7 @@ class CommandeController extends AbstractController
             'prochainNumero' => $commande->getNumero(),
             'lieuxRetrait' => $this->lieuxProposes($lieuRepo, $commande),
             'catalogue' => $produitRepo->catalogue($carte),
+            'choixMenus' => $this->composants->choixParCode($carte->getId()),
             'datesRetrait' => array_keys($cmdRepo->getOptionsFiltres($carte)['dates']),
             'clients' => $clientRepo->listeAvecCommandes(),
             'clientPrerempli' => null,
@@ -250,6 +255,7 @@ class CommandeController extends AbstractController
                 $commande->addLigne($ligne);
             }
 
+            $platsAvant = $ligne->getId() ? array_column($this->composants->pourLigne($ligne), 'id') : [];
             $ligne->setProduitCode($ld['produitCode'] ?? '');
             $ligne->setProduitNom($ld['produitNom'] ?? '');
             $ligne->setPrixUnitaire((float) ($ld['prixUnitaire'] ?? 0));
@@ -268,6 +274,14 @@ class CommandeController extends AbstractController
             }
             // Sinon (produit à peser dont le poids n'a pas été touché dans le formulaire) :
             // on garde le poids et le montant en base, éventuellement pesés entre-temps.
+
+            // Menu avec des plats au choix : répartition du client
+            if (is_array($ld['choixPlats'] ?? null)) {
+                $ligne->setChoixPlats($ld['choixPlats']);
+            }
+            if ($platsAvant && !$commande->isRetiree()) {
+                $ligne->actualiserPlats($platsAvant, array_column($this->composants->pourLigne($ligne), 'id'));
+            }
         }
 
         foreach ($existantes as $id => $l) {

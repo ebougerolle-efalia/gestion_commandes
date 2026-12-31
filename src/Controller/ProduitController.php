@@ -100,7 +100,7 @@ class ProduitController extends AbstractController
         $this->definirComposition($produit, $request, $repo, $composants);
 
         $em->flush();
-        $ligneRepo->resynchroniserMenu($produit->getCode(), $produit->getCarte()->getId(), $produit->getComposants()->map(fn ($c) => $c->getProduit()->getId())->getValues());
+        $ligneRepo->resynchroniserMenu($produit->getCode(), $produit->getCarte()->getId());
 
         // Les commandes déjà saisies sur cette carte prennent aussi le nouveau nom
         $nbLignes = $ligneRepo->renommerProduit($produit->getCode(), $produit->getCarte()->getId(), $produit->getNom());
@@ -123,7 +123,7 @@ class ProduitController extends AbstractController
             $em->flush();
             foreach ($menus as $menu) {
                 $em->refresh($menu);
-                $ligneRepo->resynchroniserMenu($menu->getCode(), $menu->getCarte()->getId(), $menu->getComposants()->map(fn ($c) => $c->getProduit()->getId())->getValues());
+                $ligneRepo->resynchroniserMenu($menu->getCode(), $menu->getCarte()->getId());
             }
             $this->addFlash('success', sprintf('Produit "%s" supprimé.', $produit->getNom())
                 . ($menus ? sprintf(' Il a été retiré de %d menu(s).', count($menus)) : ''));
@@ -132,7 +132,8 @@ class ProduitController extends AbstractController
     }
 
     /**
-     * Composition d'un menu, envoyée par le formulaire : composants[id du plat] = quantité pour 1 menu.
+     * Composition d'un menu, envoyée par le formulaire : composants[id du plat] = quantité pour 1 menu,
+     * et choix[id du plat] = nom du choix pour un plat au choix.
      * Un menu ne contient que des plats de sa carte, qui ne sont pas eux-mêmes des menus.
      */
     private function definirComposition(Produit $produit, Request $request, ProduitRepository $repo, ComposantRepository $composants): void
@@ -141,11 +142,12 @@ class ProduitController extends AbstractController
             return;
         }
         $plats = [];
+        $choix = $request->request->all('choix');
         foreach ($produit->isAPeser() ? [] : $request->request->all('composants') as $id => $quantite) {
             $plat = $repo->find((int) $id);
             $quantite = round((float) str_replace(',', '.', (string) $quantite), 3);
             if ($plat && $plat !== $produit && $plat->getCarte() === $produit->getCarte() && !$plat->isMenu() && $quantite > 0) {
-                $plats[] = [$plat, $quantite];
+                $plats[] = [$plat, $quantite, isset($choix[$id]) ? mb_substr(trim((string) $choix[$id]), 0, 100) ?: 'Au choix' : null];
             }
         }
         if ($plats && $produit->getId() && $composants->nbMenusAvec($produit) > 0) {

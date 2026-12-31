@@ -65,6 +65,13 @@ class LigneCommande
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $platsFaits = null;
 
+    /**
+     * Menu avec des plats au choix : nombre de menus par plat choisi, ex. {12: 8, 13: 6}.
+     * @var array<int, float>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $choixPlats = null;
+
     public function getId(): ?int { return $this->id; }
 
     public function getCommande(): ?Commande { return $this->commande; }
@@ -123,6 +130,39 @@ class LigneCommande
     }
     /** Toute la ligne « Fait » ou « À faire » (pour un menu : tous ses plats) */
     public function setProduitFait(bool $v): self { $this->produitFait = $v; $this->platsFaits = null; return $this; }
+
+    /** @return array<int, float> */
+    public function getChoixPlats(): array { return $this->choixPlats ?? []; }
+    /** @param array<int|string, mixed> $v identifiant du plat => nombre de menus */
+    public function setChoixPlats(array $v): self
+    {
+        $choix = [];
+        foreach ($v as $id => $nb) {
+            if ((int) $id > 0 && is_numeric($nb) && $nb > 0) {
+                $choix[(int) $id] = (float) $nb;
+            }
+        }
+        $this->choixPlats = $choix ?: null;
+        return $this;
+    }
+
+    /**
+     * Après une modification du menu (quantité, choix) : un plat qui n'y était pas est à faire,
+     * les plats déjà faits le restent.
+     *
+     * @param int[] $avant plats de la ligne avant la modification
+     * @param int[] $apres plats de la ligne maintenant
+     */
+    public function actualiserPlats(array $avant, array $apres): void
+    {
+        $faits = array_values(array_intersect($this->produitFait ? $avant : $this->platsFaits ?? [], $apres));
+        if ($apres && $faits) {
+            $this->produitFait = !array_diff($apres, $faits);
+            $this->platsFaits = $this->produitFait ? null : $faits;
+        } elseif ($apres) {
+            $this->setProduitFait(false);
+        }
+    }
 
     /** Plat d'un menu déjà fait */
     public function isPlatFait(int $produitId): bool { return $this->produitFait || in_array($produitId, $this->platsFaits ?? [], true); }
